@@ -7,6 +7,9 @@ By Deckshark
 BiteDJ is an independent project based upon the free and open source Mixxx DJ software and is distributed under the GNU General Public License v2.0. Support requests regarding BiteDJ should be directed at its maintainers.
 
 All changes in this fork were made from the upstream base revision **Mixxx 2.5.6**.
+Since 1.0-5 the fork also carries the upstream 2.5 stable branch up to what will
+be tagged 2.5.7 (bug fixes, controller mapping fixes and translations only); the
+project version stays 2.5.6 until 2.5.7 is tagged.
 
 Bite DJ targets a fixed-function, embedded, linux-based, touchscreen-driven DJ unit with a USB-drive-centric library model. Many changes below exist to serve that appliance model — no keyboard, no mouse, no local music library, no modal dialogs, and a hard CPU budget.
 
@@ -19,6 +22,11 @@ Bite DJ targets a fixed-function, embedded, linux-based, touchscreen-driven DJ u
 
 The sections below describe the fork as a whole. In brief, by release:
 
+- **1.0-5** — upstream 2.5.7 fixes, non-blocking USB History (time-sliced imports
+  that adopt the drive's analysis), selection kept by location on re-sort, MIDI
+  controller auto-reconnect, FLX4 crossfader soft takeover, RELOOP/EXIT 4 beat
+  loop, engine stall fixes (`ControlNotifier`, `EngineCallbackProfiler`),
+  ReplayGain off, and the 1.0-4 ALSA ring and logical-device changes reverted.
 - **1.0-4** — Rekordbox beat grids and keys used natively with a per-track RB | BITE
   source choice, harmonic key match tinting, library search box with RELATED
   chips and All Tracks per drive, beat grid drawn on the overview, downbeat
@@ -112,9 +120,27 @@ The sections below describe the fork as a whole. In brief, by release:
 - **SHIFT+jog search** no longer starves the GUI, the controller and the other deck:
   above 8× the reader keeps one speculative request in flight and decodes it on
   `SCHED_OTHER`. The audio callback no longer allocates on a cache miss.
-- The ALSA output ring gets a third period: two periods of latency are requested,
-  giving 11.6 ms of headroom for +5.8 ms of output latency. The callback still runs
-  every 5.8 ms.
+- The ALSA output ring uses two periods. (1.0-4 added a third period for extra
+  headroom; 1.0-5 reverted it.)
+- **Deferred control notification**: the engine no longer emits `playposition`
+  itself. A `ControlNotifier` thread sends the change to its listeners, so the audio
+  callback no longer blocks on Qt's queued-signal mutexes (seen as a 10 ms+ stall
+  and an output underflow). Controls opt in with
+  `ControlObject::enableDeferredNotify()`; `playposition` is the only one.
+- **`EngineCallbackProfiler`** logs callbacks that put the output at risk (late
+  start, long run, underflow, major fault) with the time split into engine, copy and
+  write, page faults and context switches, every 5 s from the main thread. In debug
+  mode a watcher samples the engine thread's state and stack when a callback runs
+  past 3 ms.
+- **ReplayGain is off** — both the analysis and the gain, whatever `mixxx.cfg` says.
+  Measuring it read the whole file off the stick at load and drove the shared USB
+  host into xruns. Tracks play at their mastered level, adjusted by trim.
+- `--log-stderr-level <level>` caps what goes to stderr while `mixxx.log` is open.
+  Critical and fatal messages still go to both. Unset, nothing changes.
+- Analysis workers stop and wait at shutdown instead of being killed, so results
+  being written are not lost (cancel-on-eject is kept).
+- The macOS theme-switch re-polish is compiled for macOS only, so the GUI thread does
+  not pay for it on the Pi.
 - **`GuiStallWatchdog`** logs what the GUI thread is stuck in once it stalls for 1 s:
   state, wchan, the current syscall and its file, the kernel stack, and one
   user-space stack per stall (module+offset for `addr2line`). The end of the stall
@@ -139,8 +165,8 @@ The sections below describe the fork as a whole. In brief, by release:
   stops hinting instead of logging once per chunk from the audio callback.
 - Fixed `EngineEffectChain`'s dry-plus-wet mix writing one sample past the end of the
   buffer.
-- ALSA logical PCMs (`default`, `pulse`, `dmix`, surround aliases) are hidden from
-  the device list; only direct hardware devices are offered.
+- ALSA logical PCMs (`default`, `pulse`, `dmix`, surround aliases) were hidden from
+  the device list in 1.0-4; 1.0-5 reverted the filter, so they are listed again.
 - `SoundManager` closes the clock reference first and opens it last; blocking streams
   abort instead of draining.
 
@@ -267,11 +293,20 @@ to live on the unit.
 - Cue points and ratings set in Bite DJ persist and override those from other
   libraries, across USBs.
 - Sidebar reworked for the appliance: dropped `/` from Computer, dropped Recordings
-  and Analyze.
+  and Analyze. Computer (Browse) has no Quick Links and shows only Removable
+  Devices; a stale `[Browse],QuickLinks` key is ignored.
 - **History is USB-only**: sets live on the drive they were played from. Local
   setlogs were dropped entirely and those left by earlier versions are purged. All
   history reads and writes run on `FsHistoryWorker`'s own thread (a single append to
   a USB stick has been measured at over three seconds).
+- **Opening a drive or set under History no longer freezes the UI.** A set shows the
+  tracks the library already knows at once, looked up by location only. The rest are
+  imported one per event-loop turn, after the set has stayed on screen for 600 ms,
+  and the work is dropped when the DJ moves on. The drive or set being read shows a
+  spinner in the sidebar and in the library breadcrumb.
+- Importing a track **adopts the grid and key already stored on the drive** and only
+  writes what the drive lacks. It no longer deletes another unit's analysis, which
+  used to cost two synced FAT commits per track.
 - The library database runs in **WAL mode**, and Rekordbox and Serato scans read the
   drive fully before opening their write transaction, so opening a playlist no
   longer freezes the UI during a scan.
@@ -370,6 +405,15 @@ to live on the unit.
   else the deck loaded last, so it works without a controller.
 - `WLibraryTableView` caches its selection as row numbers, which survive a re-plugged
   drive resetting the model.
+- Re-sorting or searching a Rekordbox, Serato or Browse view keeps the selection by
+  track location instead of importing tracks to get their IDs
+  (`TrackModel::trackIdRequiresImport()`). Reopening a Rekordbox playlist no longer
+  stalls the GUI for seconds.
+- From upstream 2.5.7: no beat grid is made from an imported BPM without a valid
+  sample rate; false-positive missing tracks and the Hidden/Missing mismatch are
+  fixed; a cancelled scan can be resumed; deleting history keeps last played times;
+  a one-row view selects its row on cursor move, so jog browsing works in one-track
+  playlists; track menu and header menu keys are fixed.
 - BPM displayed to one decimal; BPM-locked indicator removed from the browser to
   reduce clutter; BPM now shown alongside key in the deck widget-group summaries.
 - Cover art plumbing removed from the track model.
@@ -414,6 +458,11 @@ to live on the unit.
 - **Per-USB, per-deck samplers** (`SamplerDrive`, `WSamplerDrive`) — sampler decks are
   loaded and saved on a per-USB basis.
 - Volume faders start at 0 instead of 100%.
+- From upstream 2.5.7: the `EngineMixer` shutdown segfault is fixed; headphone and
+  booth outputs mix down in mono mode and the booth buffer is cleared when nothing
+  fills it; repeat holds in slip mode; `beatloop_size` no longer resets to 1/32; a
+  hotcue can no longer land hours before the track start from a quantize race during
+  load.
 - Loop-in button blinks while a loop is being created.
 - Jog-wheel rotation on the play tab zooms the waveform without holding shift; maximum
   waveform zoom increased 16×; white bars are removed from the waveform in proportion
@@ -442,6 +491,13 @@ to live on the unit.
   analyzed. Provisional grids are tagged so an interrupted analysis is redone, and
   stay off the undo stack; if the DJ edits one, the final result keeps the edit and
   Undo restores the analyzed grid.
+
+## Waveforms
+
+- With Wave Follows → Trim off, filtered and stacked waveforms also stay at 70%
+  inside the beat lines (they used to reach 140%).
+- The waveform renderer skips rebuilding cue and loop mark images when its size has
+  not changed, which happened every time the Play page was shown.
 
 ## Effects
 
@@ -482,6 +538,24 @@ to live on the unit.
 - **CDJ-style browser navigation** on DDJ-400, FLX2 and FLX4: push encoder opens
   Browse from Play, Shift+push goes back from playlist to sidebar, loading a track
   returns to Play, Shift+Load toggles the browser.
+- **MIDI auto-reconnect**: a controller that drops off the USB bus reconnects on its
+  own. PortMidi host errors raise `Controller::deviceLost()` once per open; the
+  controller is closed but stays enabled and its port is checked every 3 s. When it
+  is back, the same setup a Rescan does runs again. The skin shows `<device> disconnected — reconnecting...`
+  and `<device> reconnected`.
+- **DDJ-FLX4 crossfader soft takeover**, like the channel faders. The FLX4 reports no
+  positions at startup, so a crossfader parked at one end used to slam the software
+  crossfader across on its first message and mute a deck.
+- DDJ-400 / FLX4: **RELOOP/EXIT starts a 4 beat loop** when no loop exists, and exits
+  or re-enters a loop as before otherwise.
+- DDJ-400 / FLX2 / FLX4: the SHIFT+BEAT SYNC tempo range cycle starts at the 8%
+  default instead of dropping to 6% on the first press. Releasing the jog always ends
+  a scratch, also in loop adjust; SHIFT+LOOP IN/OUT without a loop no longer enters
+  loop adjust and leaves the jog dead (a paren typo shared with upstream); switching
+  to CDJ mode ends an active scratch.
+- From upstream 2.5.7: `engine.brake()` works in reverse playback; the DDJ-400
+  HEADPHONES MIXING knob is unmapped, since the hardware already blends cue and
+  master; the MIDI learning wizard shows again.
 - `Pm_Initialize` deferred and MIDI inputs deduplicated.
 - Rescan automatically re-enables any valid controllers; fixed a crash when applying
   preferences after a controller appeared only on a post-startup rescan.
@@ -516,12 +590,18 @@ New test coverage added alongside the fork's features: `audiosourceshortread`,
 `highcontrast`, `hotcuecontrol` (memory cues), `keycontrol`, `librarycolumncontrol`,
 `playedtracks`, `rekordboxanlz`, `relatedtracksearch`, `rotary`, `samplerdrive`,
 `settingsgenerallayout`, `systemsettings`, `touchscrollfilter`, `waveformmarkset`,
-`wcontrollerlist`, `wnumberpos`, `wpushbutton`, and `wusblist`.
+`wcontrollerlist`, `wnumberpos`, `wpushbutton`, and `wusblist`. 1.0-5 adds
+`FsAnalysisCacheImportTest` (import adopts analysis on the drive), PortMidiController
+device loss, and the FLX4 crossfader message from a field report; upstream adds
+`basetrackcache_test` and `colorpaletteeditormodel_test`.
 
 **Screenshot tests** (`bitedj-visual-test`, `ctest -L visual`): the whole app boots
 offscreen at 800×480 and JSON scenarios are compared pixel-exactly against golden
 PNGs in `src/test/visual`. `drives/rekordbox/make_fixture.py` writes `export.pdb` and
-ANLZ fixtures for them.
+ANLZ fixtures for them, and `drives/history/make_fixture.py` writes the
+`history.sqlite` fixture for the `history_loading` scenario. `rekordbox_key` and
+`harmonic_match` reach their fixtures through a fake MEDIA drive rather than Quick
+Links.
 
 ## Misc
 
@@ -530,4 +610,6 @@ ANLZ fixtures for them.
 - `WLabel` supports optional tabular numbers.
 - Slot loaded/unloaded log messages raised to INFO severity.
 - Fork settings `shared_ptr`s are dropped before manager teardown.
+- From upstream 2.5.7: FFmpeg, vinyl control, colour palette and preferences fixes,
+  and new contributors in the About box.
 - It will never be Christmas 2024 again.
