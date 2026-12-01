@@ -357,11 +357,19 @@ void PlayerManager::addDeckInner() {
 
     int deckIndex = m_decks.count();
 
+    // Decks 3 and 4 bypass the crossfader (Thru): on a two-deck controller
+    // they are reached through DeckLayer, whose crossfader stays wherever the
+    // 1+2 mix left it, so a deck 3/4 on A/B would start cut by it.
+    EngineChannel::ChannelOrientation deckOrientation = EngineChannel::CENTER;
+    if (deckIndex < 2) {
+        deckOrientation = deckIndex % 2 == 1 ? EngineChannel::RIGHT : EngineChannel::LEFT;
+    }
+
     Deck* pDeck = new Deck(this,
             m_pConfig,
             m_pEngine,
             m_pEffectsManager,
-            deckIndex % 2 == 1 ? EngineChannel::RIGHT : EngineChannel::LEFT,
+            deckOrientation,
             handleGroup);
     connect(pDeck->getEngineDeck(),
             &EngineDeck::noPassthroughInputConfigured,

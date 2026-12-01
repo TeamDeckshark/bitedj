@@ -1,0 +1,31 @@
+<!DOCTYPE template>
+<!--
+  Description:
+    One pad slot in the loop / jump drawer. WBeatPadButton paints the pad's
+    amount (jumps with their direction) and a column of up/down arrows at its
+    right edge that step it; both are hit-tested by the widget itself, since a
+    child widget would never see a tap. A loop pad lights while a loop of its
+    size runs (beatloop_padN_enabled).
+  Variables:
+    channel: deck number.
+    kind:    loop | jump.
+    pad:     pad slot, 1-8, in the controller's order.
+    action:  what a loop pad does on screen: roll (held) or toggle.
+-->
+<Template>
+  <BeatPadButton>
+    <ObjectName>BeatPad</ObjectName>
+    <Channel><Variable name="channel"/></Channel>
+    <Pad><Variable name="pad"/></Pad>
+    <PadKind><Variable name="kind"/></PadKind>
+    <PadAction><Variable name="action"/></PadAction>
+    <Size>0me,0me</Size>
+    <NumberStates>2</NumberStates>
+    <State>
+      <Number>0</Number>
+    </State>
+    <State>
+      <Number>1</Number>
+    </State>
+  </BeatPadButton>
+</Template>

@@ -1,0 +1,45 @@
+<!--
+  The scrolling waveforms with Settings -> General -> Waves on Vertical: one
+  column per deck, side by side, time running down the column. Taken in place
+  of waveforms.xml by the skin parser (vertical_waveforms_src in overview.xml).
+  Same shape as waveforms.xml turned on its side: decks 3 and 4 are a pair of
+  their own, bound to [BiteDJ],four_decks, so four columns split the width
+  evenly and two decks cost what they always did.
+-->
+<Template>
+  <WidgetGroup>
+    <ObjectName>Waveforms</ObjectName>
+    <Layout>horizontal</Layout>
+    <Size>0me,0me</Size>
+    <Children>
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,me</SizePolicy>
+        <Children>
+          <Template src="skin:waveform_vertical.xml">
+            <SetVariable name="channel">1</SetVariable>
+          </Template>
+          <Template src="skin:waveform_vertical.xml">
+            <SetVariable name="channel">2</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+      <WidgetGroup>
+        <Layout>horizontal</Layout>
+        <SizePolicy>me,me</SizePolicy>
+        <Children>
+          <Template src="skin:waveform_vertical.xml">
+            <SetVariable name="channel">3</SetVariable>
+          </Template>
+          <Template src="skin:waveform_vertical.xml">
+            <SetVariable name="channel">4</SetVariable>
+          </Template>
+        </Children>
+        <Connection>
+          <ConfigKey>[BiteDJ],four_decks</ConfigKey>
+          <BindProperty>visible</BindProperty>
+        </Connection>
+      </WidgetGroup>
+    </Children>
+  </WidgetGroup>
+</Template>

@@ -11,6 +11,8 @@ namespace allshader {
 
 WaveformWidget::WaveformWidget(const QString& group, QWidget* parent)
         : WGLWidget(parent), WaveformWidgetAbstract(group) {
+    // Bite DJ: every allshader layer handles fractional positions.
+    setSubPixelScrolling(true);
 }
 
 WaveformWidget::~WaveformWidget() {

@@ -187,7 +187,12 @@ EngineBuffer::EngineBuffer(const QString& group,
     m_pTrackSamples = new ControlObject(ConfigKey(m_group, "track_samples"));
     m_pTrackSampleRate = new ControlObject(ConfigKey(m_group, "track_samplerate"));
 
-    m_pKeylock = new ControlPushButton(ConfigKey(m_group, "keylock"), true);
+    // Bite DJ: not persisted (see isSessionOnlyConfigKey). Every boot starts
+    // with keylock on for the four decks, as a fresh card always shipped it
+    // for the main pair, and off for samplers and the preview deck.
+    m_pKeylock = new ControlPushButton(ConfigKey(m_group, "keylock"),
+            false,
+            m_group.startsWith(QLatin1String("[Channel")) ? 1.0 : 0.0);
     m_pKeylock->setButtonMode(ControlPushButton::TOGGLE);
 
     m_pReplayGain = new ControlProxy(m_group, QStringLiteral("replaygain"), this);
@@ -284,6 +289,25 @@ EngineBuffer::EngineBuffer(const QString& group,
     m_pScaleRB = new EngineBufferScaleRubberBand(m_pReadAheadManager);
 #endif
     slotKeylockEngineChanged(m_pKeylockEngine->get());
+    // Size the scalers for the engine's sample rate here, on the thread that
+    // builds the deck. process() calls setSampleRate() on every callback, but
+    // a deck is only processed once it has a track, so without this the first
+    // load on each deck constructed a RubberBandStretcher (and SoundTouch's
+    // buffers) inside the audio callback: 12-24 ms of allocation and page
+    // faults against an 11.6 ms ring, i.e. an underrun on the first load.
+    // [App],samplerate is already set by EngineMixer, which is built before
+    // any deck; process() still follows a later change of the device rate.
+    // After slotKeylockEngineChanged(), so RubberBand is built once, in the
+    // mode the keylock engine asks for.
+    const auto initialSampleRate =
+            mixxx::audio::SampleRate::fromDouble(m_pSampleRate->get());
+    if (initialSampleRate.isValid()) {
+        m_pScaleLinear->setSampleRate(initialSampleRate);
+        m_pScaleST->setSampleRate(initialSampleRate);
+#ifdef __RUBBERBAND__
+        m_pScaleRB->setSampleRate(initialSampleRate);
+#endif
+    }
     m_pScaleVinyl = m_pScaleLinear;
     m_pScale = m_pScaleVinyl;
     m_pScale->clear();

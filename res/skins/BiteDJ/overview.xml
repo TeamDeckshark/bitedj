@@ -8,7 +8,7 @@
         <ObjectName>Waveforms_Container</ObjectName>
         <Layout>horizontal</Layout>
         <Children>
-          <Template src="skin:waveforms.xml"></Template>
+          <Template src="skin:waveforms.xml" vertical_waveforms_src="skin:waveforms_vertical.xml"></Template>
           <Template src="skin:effects.xml"></Template>
         </Children>
       </WidgetGroup>

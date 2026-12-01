@@ -14,6 +14,7 @@
 #include "util/logger.h"
 #include "util/rtscheduling.h"
 #include "util/span.h"
+#include "util/trackpagecache.h"
 
 namespace {
 
@@ -276,6 +277,13 @@ void CachingReaderWorker::closeAudioSource() {
         m_pAudioSource->close();
         m_pAudioSource.reset();
     }
+    // Bite DJ: the file no longer needs to stay in the page cache (see
+    // util/trackpagecache.h).
+    if (!m_pageCachePath.isEmpty()) {
+        mixxx::TrackPageCache::release(
+                m_pageCachePath, mixxx::TrackPageCache::Hold::Loaded);
+        m_pageCachePath.clear();
+    }
     // Drop the extra reference this worker holds so the track is released on
     // the same schedule as before (GlobalTrackCache eviction is already async
     // relative to the eject; this must not add another owner beyond it).
@@ -322,6 +330,14 @@ void CachingReaderWorker::loadTrack(const TrackPointer& pTrack) {
     // Kept so reopenAudioSource() can re-open this same file in place if its
     // handle later dies. Cleared by closeAudioSource() along with the source.
     m_pTrack = pTrack;
+    if (m_pAudioSource) {
+        // Bite DJ: read the whole file into the page cache and keep it there
+        // while it is loaded, so cues, loops and seeks never wait on the drive
+        // (util/trackpagecache.h). Released in closeAudioSource().
+        m_pageCachePath = pTrack->getLocation();
+        mixxx::TrackPageCache::acquire(
+                m_pageCachePath, mixxx::TrackPageCache::Hold::Loaded);
+    }
     if (!m_pAudioSource) {
         kLogger.warning()
                 << m_group

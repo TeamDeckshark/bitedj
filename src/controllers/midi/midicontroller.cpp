@@ -4,12 +4,14 @@
 #include <algorithm>
 
 #include "control/controlobject.h"
+#include "control/controlproxy.h"
 #include "controllers/defs_controllers.h"
 #include "controllers/midi/midioutputhandler.h"
 #include "controllers/midi/midiutils.h"
 #include "controllers/scripting/legacy/controllerscriptenginelegacy.h"
 #include "defs_urls.h"
 #include "errordialoghandler.h"
+#include "mixer/decklayer.h"
 #include "mixer/playerinfo.h"
 #include "mixer/playermanager.h"
 #include "moc_midicontroller.cpp"
@@ -87,6 +89,16 @@ bool MidiController::matchMapping(const MappingInfo& mapping) {
 }
 
 bool MidiController::applyMapping() {
+    // Bite DJ: created here rather than in the constructor so that it is
+    // created on the controller thread, which is where its value changes must
+    // be delivered, and after DeckLayer exists. Missing in tests: layer 0.
+    if (!m_pDeckLayer) {
+        m_pDeckLayer = new ControlProxy(
+                DeckLayer::kDeckLayerKey, this, ControlFlag::NoAssertIfMissing);
+        m_pDeckLayer->connectValueChanged(this, &MidiController::slotDeckLayerChanged);
+    }
+    m_deckLayer = static_cast<int>(m_pDeckLayer->get());
+
     // Handles the engine
     bool result = Controller::applyMapping();
 
@@ -140,7 +152,11 @@ void MidiController::createOutputHandlers() {
                                            .toUpper()
                                            .rightJustified(2, '0'));
 
-        MidiOutputHandler* moh = new MidiOutputHandler(this, mapping, m_logOutput);
+        // Bite DJ: a mapping lights its deck-1 LEDs from deck 3 while the left side is on it
+        // selected (DeckLayer).
+        MidiOutputMapping physicalMapping = mapping;
+        physicalMapping.controlKey = DeckLayer::remapKey(mapping.controlKey, m_deckLayer);
+        MidiOutputHandler* moh = new MidiOutputHandler(this, physicalMapping, m_logOutput);
         if (!moh->validate()) {
             QString errorLog =
                     QString("MIDI output message 0x%1 0x%2 has invalid MixxxControl %3, %4")
@@ -192,6 +208,30 @@ void MidiController::createOutputHandlers() {
 void MidiController::updateAllOutputs() {
     foreach (MidiOutputHandler* pOutput, m_outputs) {
         pOutput->update();
+    }
+}
+
+void MidiController::slotDeckLayerChanged(double value) {
+    const int layer = static_cast<int>(value);
+    if (layer == m_deckLayer) {
+        return;
+    }
+    // The decks a side moved off or onto; the rest are untouched.
+    const int switched = DeckLayer::decksChangedBy(m_deckLayer, layer);
+    m_deckLayer = layer;
+    // A 14-bit pair split across the switch would join an MSB meant for one
+    // deck with an LSB meant for the other.
+    m_fourteen_bit_queued_mappings.clear();
+    // The faders and knobs stay where the DJ left them for the other deck, so
+    // the first move on each must not jump the deck it now drives.
+    m_st.ignoreNextIf([switched](const ConfigKey& key) {
+        return DeckLayer::namesDecks(key, switched);
+    });
+    // Repaint the LEDs from the decks the controller now drives.
+    if (isOutputDevice() && isOpen()) {
+        destroyOutputHandlers();
+        createOutputHandlers();
+        updateAllOutputs();
     }
 }
 
@@ -364,7 +404,10 @@ void MidiController::processInputMapping(const MidiInputMapping& mapping,
 
     // Only pass values on to valid ControlObjects.
     auto configKey = std::get<ConfigKey>(mapping.control);
-    ControlObject* pCO = ControlObject::getControl(configKey);
+    // Bite DJ: the binding names a virtual deck; drive the one the deck-layer
+    // toggle selects. configKey stays virtual for the 14-bit pairing below.
+    ControlObject* pCO = ControlObject::getControl(
+            DeckLayer::remapKey(configKey, m_deckLayer));
     if (pCO == nullptr) {
         return;
     }

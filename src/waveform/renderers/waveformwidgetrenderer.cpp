@@ -46,7 +46,8 @@ WaveformWidgetRenderer::WaveformWidgetRenderer(const QString& group)
           m_trackSamples(0),
           m_scaleFactor(1.0),
           m_playMarkerPosition(s_defaultPlayMarkerPosition),
-          m_passthroughEnabled(false) {
+          m_passthroughEnabled(false),
+          m_subPixelScrolling(false) {
     //qDebug() << "WaveformWidgetRenderer";
     for (int type = ::WaveformRendererAbstract::Play;
             type <= ::WaveformRendererAbstract::Slip;
@@ -56,6 +57,8 @@ WaveformWidgetRenderer::WaveformWidgetRenderer(const QString& group)
         m_posVSample[type] = 0.0;
         m_pos[type] = -1.0; // disable renderers
         m_truePosSample[type] = -1.0;
+        m_scrolling[type] = false;
+        m_lastTruePos[type] = -1.0;
     }
 
 #ifdef WAVEFORMWIDGETRENDERER_DEBUG
@@ -172,9 +175,23 @@ void WaveformWidgetRenderer::onPreRender(VSyncThread* vsyncThread) {
         for (int type = ::WaveformRendererAbstract::Play;
                 type <= ::WaveformRendererAbstract::Slip;
                 type++) {
-            // Avoid pixel jitter in play position by rounding to the nearest track
-            // pixel.
-            m_pos[type] = round(truePos[type] * m_trackPixelCount) / m_trackPixelCount;
+            // Bite DJ: a moving position is kept exact, so the waveform
+            // scrolls by fractions of a pixel. Rounding it to the nearest
+            // track pixel (stock) makes the scroll advance in whole-pixel
+            // steps: zoomed out, where a frame moves the waveform well under
+            // a pixel, that is 0, 0, 1, 0, 1 px a frame, a visible stagger.
+            // The signal renderers keep their columns on a grid fixed to the
+            // track and interpolate between them, so the exact position does
+            // not make the waveform's shape shimmer. A position that has not
+            // moved since the last frame is still snapped, so a paused deck
+            // is drawn crisp.
+            const bool scrolling = m_subPixelScrolling &&
+                    truePos[type] != m_lastTruePos[type];
+            m_lastTruePos[type] = truePos[type];
+            m_scrolling[type] = scrolling;
+            m_pos[type] = scrolling
+                    ? truePos[type]
+                    : round(truePos[type] * m_trackPixelCount) / m_trackPixelCount;
             m_posVSample[type] = static_cast<int>(m_pos[type] * m_totalVSamples);
             m_truePosSample[type] = truePos[type] * static_cast<double>(m_trackSamples);
             m_firstDisplayedPosition[type] = m_pos[type] - displayedLengthLeft;

@@ -515,6 +515,19 @@ void Runner::runNextStep() {
             return;
         }
         scheduleNext();
+    } else if (step.contains(QStringLiteral("loadSelected"))) {
+        // The library's own load path (a tap on a deck's load control), so a
+        // track from an external library arrives the way it does on the
+        // device: a rekordbox row imports its ANLZ cues here.
+        WTrackTableView* pView = visibleTrackTable();
+        if (!pView || !pView->selectionModel() ||
+                !pView->selectionModel()->hasSelection()) {
+            fail(QStringLiteral("step %1: loadSelected: no selected track-table row").arg(index));
+            return;
+        }
+        pView->loadSelectedTrackToGroup(
+                step.value(QStringLiteral("loadSelected")).toString(), false);
+        scheduleNext();
     } else if (step.contains(QStringLiteral("textColor"))) {
         QString error;
         if (!checkTextColor(step, &error)) {

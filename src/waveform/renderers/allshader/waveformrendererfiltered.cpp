@@ -3,6 +3,7 @@
 #include "track/track.h"
 #include "util/math.h"
 #include "waveform/renderers/allshader/matrixforwidgetgeometry.h"
+#include "waveform/renderers/allshader/subpixelscroll.h"
 #include "waveform/renderers/waveformwidgetrenderer.h"
 #include "waveform/waveform.h"
 
@@ -57,6 +58,9 @@ void WaveformRendererFiltered::paintGL() {
     // Represents the # of visual frames per horizontal pixel.
     const double visualIncrementPerPixel =
             (lastVisualFrame - firstVisualFrame) / static_cast<double>(length);
+    if (visualIncrementPerPixel <= 0.0) {
+        return;
+    }
 
     // Per-band gain from the EQ knobs.
     float allGain{1.0};
@@ -68,10 +72,6 @@ void WaveformRendererFiltered::paintGL() {
 
     const float heightFactor = allGain * halfBreadth / m_maxValue;
 
-    // Effective visual frame for x
-    double xVisualFrame = qRound(firstVisualFrame / visualIncrementPerPixel) *
-            visualIncrementPerPixel;
-
     const int numVerticesPerLine = 6; // 2 triangles
 
     int reserved[4];
@@ -80,6 +80,12 @@ void WaveformRendererFiltered::paintGL() {
         m_vertices[bandIndex].clear();
         reserved[bandIndex] = numVerticesPerLine * length;
         m_vertices[bandIndex].reserve(reserved[bandIndex]);
+        // A pixel adds at most two translucent spans per band, one of
+        // each weight or both of one.
+        m_fadeAVertices[bandIndex].clear();
+        m_fadeAVertices[bandIndex].reserve(2 * reserved[bandIndex]);
+        m_fadeBVertices[bandIndex].clear();
+        m_fadeBVertices[bandIndex].reserve(2 * reserved[bandIndex]);
     }
 
     // the horizontal line
@@ -93,17 +99,20 @@ void WaveformRendererFiltered::paintGL() {
             static_cast<float>(length),
             halfBreadth + 0.5f * devicePixelRatio);
 
-    const double maxSamplingRange = visualIncrementPerPixel / 2.0;
+    // Bite DJ: columns on a grid fixed to the track, blended for the
+    // sub-pixel part of the scroll (see subpixelscroll.h). One column more
+    // than there are pixels, since the last pixel blends towards it.
+    const SubPixelColumns grid = subPixelColumns(firstVisualFrame, visualIncrementPerPixel);
+    m_columns.resize(length + 1);
 
-    for (int pos = 0; pos < length; ++pos) {
-        const int visualFrameStart = std::lround(xVisualFrame - maxSamplingRange);
-        const int visualFrameStop = std::lround(xVisualFrame + maxSamplingRange);
-
-        const int visualIndexStart = std::max(visualFrameStart * 2, 0);
-        const int visualIndexStop =
-                std::min(std::max(visualFrameStop, visualFrameStart + 1) * 2, dataSize - 1);
-
-        const float fpos = static_cast<float>(pos);
+    for (int pos = 0; pos <= length; ++pos) {
+        int visualIndexStart;
+        int visualIndexStop;
+        subPixelColumnIndexRange(grid.firstColumn + pos,
+                visualIncrementPerPixel,
+                dataSize,
+                &visualIndexStart,
+                &visualIndexStop);
 
         // 3 bands, 2 channels
         float max[3][2]{};
@@ -121,19 +130,38 @@ void WaveformRendererFiltered::paintGL() {
             }
         }
 
+        Column& column = m_columns[pos];
         for (int bandIndex = 0; bandIndex < 3; bandIndex++) {
-            max[bandIndex][0] *= bandGain[bandIndex];
-            max[bandIndex][1] *= bandGain[bandIndex];
-
-            // lines are thin rectangles
-            m_vertices[bandIndex].addRectangle(
-                    fpos - 0.5f,
-                    halfBreadth - heightFactor * max[bandIndex][0],
-                    fpos + 0.5f,
-                    halfBreadth + heightFactor * max[bandIndex][1]);
+            column.top[bandIndex] = halfBreadth -
+                    heightFactor * max[bandIndex][0] * bandGain[bandIndex];
+            column.bottom[bandIndex] = halfBreadth +
+                    heightFactor * max[bandIndex][1] * bandGain[bandIndex];
         }
+    }
 
-        xVisualFrame += visualIncrementPerPixel;
+    const float t = grid.fraction;
+    for (int pos = 0; pos < length; ++pos) {
+        const Column& a = m_columns[pos];
+        const Column& b = m_columns[pos + 1];
+        const float fpos = static_cast<float>(pos);
+        for (int bandIndex = 0; bandIndex < 3; bandIndex++) {
+            // lines are one pixel wide rectangles, split into the spans the
+            // two columns either side of the pixel cover
+            emitCoverageBlend(a.top[bandIndex],
+                    a.bottom[bandIndex],
+                    b.top[bandIndex],
+                    b.bottom[bandIndex],
+                    t,
+                    [&](float top, float bottom, float colourMix, float alpha) {
+                        // One colour per band, so only the weight matters:
+                        // A's spans are drawn at 1 - t and B's at t.
+                        VertexData& target = alpha >= 1.f
+                                ? m_vertices[bandIndex]
+                                : (colourMix == 0.f ? m_fadeAVertices[bandIndex]
+                                                    : m_fadeBVertices[bandIndex]);
+                        target.addRectangle(fpos, top, fpos + 1.f, bottom);
+                    });
+        }
     }
 
     const QMatrix4x4 matrix = matrixForWidgetGeometry(m_waveformRenderer, true);
@@ -141,6 +169,9 @@ void WaveformRendererFiltered::paintGL() {
     const int matrixLocation = m_shader.matrixLocation();
     const int colorLocation = m_shader.colorLocation();
     const int positionLocation = m_shader.positionLocation();
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     m_shader.bind();
     m_shader.enableAttributeArray(positionLocation);
@@ -176,13 +207,24 @@ void WaveformRendererFiltered::paintGL() {
 
     // 3 bands + 1 extra for the horizontal line
 
-    for (int i = 0; i < 4; i++) {
-        DEBUG_ASSERT(reserved[i] == m_vertices[i].size());
-        m_shader.setUniformValue(colorLocation, colors[i]);
+    const auto draw = [&](const VertexData& vertices, QColor color, float alpha) {
+        if (vertices.size() == 0 || alpha <= 0.f) {
+            return;
+        }
+        color.setAlphaF(color.alphaF() * alpha);
+        m_shader.setUniformValue(colorLocation, color);
         m_shader.setAttributeArray(
-                positionLocation, GL_FLOAT, m_vertices[i].constData(), 2);
+                positionLocation, GL_FLOAT, vertices.constData(), 2);
+        glDrawArrays(GL_TRIANGLES, 0, vertices.size());
+    };
 
-        glDrawArrays(GL_TRIANGLES, 0, m_vertices[i].size());
+    for (int i = 0; i < 4; i++) {
+        DEBUG_ASSERT(reserved[i] >= m_vertices[i].size());
+        draw(m_vertices[i], colors[i], 1.f);
+        if (i < 3) {
+            draw(m_fadeAVertices[i], colors[i], 1.f - t);
+            draw(m_fadeBVertices[i], colors[i], t);
+        }
     }
 
     m_shader.disableAttributeArray(positionLocation);

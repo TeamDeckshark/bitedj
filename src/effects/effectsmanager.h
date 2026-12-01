@@ -2,7 +2,10 @@
 
 #include <QHash>
 #include <QList>
+#include <QByteArray>
+#include <QElapsedTimer>
 #include <QSet>
+#include <QTimer>
 
 #include "control/controlpotmeter.h"
 #include "control/controlproxy.h"
@@ -91,6 +94,11 @@ class EffectsManager {
     void readEffectsXml();
     void readEffectsXmlSingleDeck(const QString& deckGroup);
     void saveEffectsXml();
+    // Bite DJ: saveEffectsXml() writes only when the state differs from the
+    // file as last read or written. effectsXml() is that state as the file
+    // would hold it; writeEffectsXml() replaces the file atomically.
+    QByteArray effectsXml();
+    bool writeEffectsXml(const QByteArray& xml);
 
     QSet<ChannelHandleAndGroup> m_registeredInputChannels;
     QSet<ChannelHandleAndGroup> m_registeredOutputChannels;
@@ -131,6 +139,15 @@ class EffectsManager {
     // and QuickEffect chains) have been initialized, either with defaults or the
     // previous state read from effects.xml
     bool m_initializedFromEffectsXml;
+
+    // Bite DJ: effects.xml as last read or written, and the timer that checks
+    // the live state against it.
+    QByteArray m_savedEffectsXml;
+    QTimer m_effectsXmlAutoSaveTimer;
+    // For the debug-level line each write logs: checks that found nothing to
+    // write since the last write, and the time since it.
+    int m_effectsXmlUnchangedChecks = 0;
+    QElapsedTimer m_sinceEffectsXmlWrite;
 
     DISALLOW_COPY_AND_ASSIGN(EffectsManager);
 };

@@ -44,7 +44,7 @@ EngineSideChain::EngineSideChain(
     // engine. run() goes further and puts it in SCHED_IDLE, which is what
     // actually enforces that on Linux; this is here because it must not be
     // InheritPriority, which would hand a thread doing blocking file I/O the
-    // SCHED_FIFO 49 policy of the thread that started it.
+    // SCHED_FIFO 47 policy of the thread that started it.
     start(QThread::IdlePriority);
 }
 

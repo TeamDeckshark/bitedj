@@ -193,16 +193,14 @@ PioneerDDJFLX4.loopAdjustIn = [false, false];
 PioneerDDJFLX4.loopAdjustOut = [false, false];
 PioneerDDJFLX4.loopAdjustMultiply = 50;
 
-// Beatjump pad (beatjump_size values)
-PioneerDDJFLX4.beatjumpSizeForPad = {
-    0x20: -1, // PAD 1
-    0x21: 1,  // PAD 2
-    0x22: -2, // PAD 3
-    0x23: 2,  // PAD 4
-    0x24: -4, // PAD 5
-    0x25: 4,  // PAD 6
-    0x26: -8, // PAD 7
-    0x27: 8   // PAD 8
+// Beat jump pads are the engine's pad slots, beatjump_pad1..8 on each deck:
+// the amount each one jumps (beatjump_padN_size, signed: odd pads jump back,
+// even pads forward) is shown and set on screen, and kept across reboots.
+// The defaults are what this table used to hard-code: -1, +1, -2, +2, -4,
+// +4, -8, +8. 0x20..0x27 are pads 1..8.
+PioneerDDJFLX4.beatjumpPadCount = 8;
+PioneerDDJFLX4.beatjumpPadForControl = function(control) {
+    return control - 0x20 + 1;
 };
 
 PioneerDDJFLX4.quickJumpSize = 32;
@@ -842,36 +840,39 @@ PioneerDDJFLX4.tempoSliderLSB = function(channel, control, value, status, group)
 // Beat Jump mode
 //
 // Note that when we increase/decrease the sizes on the pad buttons, we use the
-// value of the first pad (0x21) as an upper/lower limit beyond which we don't
-// allow further increasing/decreasing of all the values.
+// value of pad 2 as an upper/lower limit beyond which we don't allow further
+// increasing/decreasing of all the values. The scaled sizes are the pads'
+// own, so the screen shows them and they survive a reboot like any other.
 //
 
 PioneerDDJFLX4.beatjumpPadPressed = function(_channel, control, value, _status, group) {
     if (value === 0) {
         return;
     }
-    engine.setValue(group, "beatjump_size", Math.abs(PioneerDDJFLX4.beatjumpSizeForPad[control]));
-    engine.setValue(group, "beatjump", PioneerDDJFLX4.beatjumpSizeForPad[control]);
+    // The engine also sets beatjump_size to the pad's amount, as this did.
+    script.triggerControl(group, "beatjump_pad" + PioneerDDJFLX4.beatjumpPadForControl(control) + "_activate");
+};
+
+PioneerDDJFLX4.scaleBeatjumpPads = function(group, factor) {
+    for (let pad = 1; pad <= PioneerDDJFLX4.beatjumpPadCount; pad++) {
+        const key = "beatjump_pad" + pad + "_size";
+        engine.setValue(group, key, engine.getValue(group, key) * factor);
+    }
+    engine.setValue(group, "beatjump_size", Math.abs(engine.getValue(group, "beatjump_pad2_size")));
 };
 
 PioneerDDJFLX4.increaseBeatjumpSizes = function(_channel, control, value, _status, group) {
-    if (value === 0 || PioneerDDJFLX4.beatjumpSizeForPad[0x21] * 16 > 16) {
+    if (value === 0 || Math.abs(engine.getValue(group, "beatjump_pad2_size")) * 16 > 16) {
         return;
     }
-    Object.keys(PioneerDDJFLX4.beatjumpSizeForPad).forEach(function(pad) {
-        PioneerDDJFLX4.beatjumpSizeForPad[pad] = PioneerDDJFLX4.beatjumpSizeForPad[pad] * 16;
-    });
-    engine.setValue(group, "beatjump_size", PioneerDDJFLX4.beatjumpSizeForPad[0x21]);
+    PioneerDDJFLX4.scaleBeatjumpPads(group, 16);
 };
 
 PioneerDDJFLX4.decreaseBeatjumpSizes = function(_channel, control, value, _status, group) {
-    if (value === 0 || PioneerDDJFLX4.beatjumpSizeForPad[0x21] / 16 < 1/16) {
+    if (value === 0 || Math.abs(engine.getValue(group, "beatjump_pad2_size")) / 16 < 1/16) {
         return;
     }
-    Object.keys(PioneerDDJFLX4.beatjumpSizeForPad).forEach(function(pad) {
-        PioneerDDJFLX4.beatjumpSizeForPad[pad] = PioneerDDJFLX4.beatjumpSizeForPad[pad] / 16;
-    });
-    engine.setValue(group, "beatjump_size", PioneerDDJFLX4.beatjumpSizeForPad[0x21]);
+    PioneerDDJFLX4.scaleBeatjumpPads(group, 1 / 16);
 };
 
 //

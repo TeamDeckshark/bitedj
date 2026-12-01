@@ -25,6 +25,10 @@ class ControlObjectScript : public ControlProxy {
     inline ScriptConnection firstConnection() {
             return m_scriptConnections.first(); };
     void disconnectAllConnectionsToFunction(const QJSValue& function);
+    // Bite DJ: for moving connections between decks on a deck-layer switch.
+    const QVector<ScriptConnection>& scriptConnections() const {
+        return m_scriptConnections;
+    }
 
     // Called from update();
     void emitValueChanged() override {

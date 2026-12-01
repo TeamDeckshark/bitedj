@@ -6,7 +6,9 @@
 #include <QMap>
 #include <QMetaType>
 #include <QReadWriteLock>
+#include <QSet>
 #include <QString>
+#include <QStringList>
 #include <atomic>
 #include <functional>
 #include <type_traits>
@@ -130,6 +132,17 @@ inline bool operator!=(const ConfigValueKbd& lhs, const ConfigValueKbd& rhs) {
     return !(lhs == rhs);
 }
 
+// Bite DJ: keys that hold the state of a session rather than a setting:
+// what a deck or a page is doing right now, which is worth nothing after a
+// reboot. Effect units are settings, not session state: their mix, routing
+// and focus stay in mixxx.cfg, and their effects and parameters in
+// effects.xml (EffectsManager's autosave). ConfigObject keeps them in memory only. parse()
+// skips them, so a value left in an older mixxx.cfg is never read back and the
+// next save drops it, and set()/remove() on them never mark the config dirty,
+// so changing one never costs a write to the SD card. Every boot starts them
+// from their defaults instead. See configobject.cpp for the list.
+bool isSessionOnlyConfigKey(const ConfigKey& key);
+
 template <class ValueType> class ConfigObject {
   public:
     ConfigObject(const QString& file);
@@ -141,7 +154,8 @@ template <class ValueType> class ConfigObject {
     // Silently ignored for keys the config file is the authority for (the
     // [BiteDJ],usb_drive_path_<N> USB port provisioning; see
     // isFileAuthoritativeKey in configobject.cpp), which Mixxx must never
-    // modify or drop.
+    // modify or drop. Session-only keys (isSessionOnlyConfigKey) are set in
+    // memory without marking the config dirty.
     void set(const ConfigKey& k, const ValueType& v);
 
     // Returns the ValueType entry for k. If k is not present, returns
@@ -217,6 +231,13 @@ template <class ValueType> class ConfigObject {
         return m_settingsPath;
     }
 
+    // Bite DJ: session-only lines (see isSessionOnlyConfigKey) the last
+    // parse() found in the file and ignored, as "[Group]item".
+    QStringList sessionOnlyIgnoredOnParse() const {
+        QReadLocker lock(&m_valuesLock);
+        return m_sessionOnlyIgnoredOnParse;
+    }
+
     QSet<QString> getGroups();
     QList<ConfigKey> getKeysWithGroup(const QString& group) const;
 
@@ -249,7 +270,17 @@ template <class ValueType> class ConfigObject {
         }
     }
 
+    // Bite DJ: a saved key just changed (requires m_valuesLock held for
+    // writing). Counted always; named only at --log-level debug, so that a
+    // normal boot never allocates here (persistent controls set keys from
+    // the controller and engine threads). save() reports both at debug level.
+    void noteChangeLocked(const ConfigKey& k);
+
     std::atomic<bool> m_dirty{false};
+    // Since the last save(); both under m_valuesLock.
+    int m_changesSinceSave{0};
+    QSet<ConfigKey> m_changedKeysSinceSave;
+    QStringList m_sessionOnlyIgnoredOnParse;
     std::function<void()> m_dirtyCallback;
 };
 

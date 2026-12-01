@@ -50,7 +50,7 @@
   follows track_loaded for the same reason: no track, no grid to edit.
 
   Variables:
-    channel: channel number (e.g. 1, 2)
+    channel: channel number (1-4)
 -->
 <Template>
   <WidgetGroup>
@@ -64,42 +64,91 @@
         <Layout>horizontal</Layout>
         <Size>0me,30f</Size>
         <Children>
-          <PushButton>
-            <ObjectName>Grid_DeckTab1</ObjectName>
-            <Size>32f,30f</Size>
-            <NumberStates>2</NumberStates>
-            <State>
-              <Number>0</Number>
-              <Text>1</Text>
-            </State>
-            <State>
-              <Number>1</Number>
-              <Text>1</Text>
-            </State>
-            <LeftClickIsPushButton>true</LeftClickIsPushButton>
-            <Connection>
-              <ConfigKey>[Skin],grid_deck1</ConfigKey>
-              <EmitOnDownPress>true</EmitOnDownPress>
-            </Connection>
-          </PushButton>
-          <PushButton>
-            <ObjectName>Grid_DeckTab2</ObjectName>
-            <Size>32f,30f</Size>
-            <NumberStates>2</NumberStates>
-            <State>
-              <Number>0</Number>
-              <Text>2</Text>
-            </State>
-            <State>
-              <Number>1</Number>
-              <Text>2</Text>
-            </State>
-            <LeftClickIsPushButton>true</LeftClickIsPushButton>
-            <Connection>
-              <ConfigKey>[Skin],grid_deck2</ConfigKey>
-              <EmitOnDownPress>true</EmitOnDownPress>
-            </Connection>
-          </PushButton>
+          <!-- The tabs are the two decks the controller drives, the left
+               side's first (DeckSideOrder; see DeckLayer). Four tabs and the
+               BPM do not fit the 224px bar, and DeckLayer moves the page to
+               the deck its side now drives on a switch, so the tab the page
+               belongs to is always shown. -->
+          <WidgetGroup>
+            <ObjectName>Grid_DeckTabs</ObjectName>
+            <Layout>horizontal</Layout>
+            <Size>min,30f</Size>
+            <DeckSideOrder>true</DeckSideOrder>
+            <Children>
+              <PushButton>
+                <ObjectName>Grid_DeckTab1</ObjectName>
+                <Size>32f,30f</Size>
+                <NumberStates>2</NumberStates>
+                <State>
+                  <Number>0</Number>
+                  <Text>1</Text>
+                </State>
+                <State>
+                  <Number>1</Number>
+                  <Text>1</Text>
+                </State>
+                <LeftClickIsPushButton>true</LeftClickIsPushButton>
+                <Connection>
+                  <ConfigKey>[Skin],grid_deck1</ConfigKey>
+                  <EmitOnDownPress>true</EmitOnDownPress>
+                </Connection>
+              </PushButton>
+              <PushButton>
+                <ObjectName>Grid_DeckTab2</ObjectName>
+                <Size>32f,30f</Size>
+                <NumberStates>2</NumberStates>
+                <State>
+                  <Number>0</Number>
+                  <Text>2</Text>
+                </State>
+                <State>
+                  <Number>1</Number>
+                  <Text>2</Text>
+                </State>
+                <LeftClickIsPushButton>true</LeftClickIsPushButton>
+                <Connection>
+                  <ConfigKey>[Skin],grid_deck2</ConfigKey>
+                  <EmitOnDownPress>true</EmitOnDownPress>
+                </Connection>
+              </PushButton>
+              <PushButton>
+                <ObjectName>Grid_DeckTab3</ObjectName>
+                <Size>32f,30f</Size>
+                <NumberStates>2</NumberStates>
+                <State>
+                  <Number>0</Number>
+                  <Text>3</Text>
+                </State>
+                <State>
+                  <Number>1</Number>
+                  <Text>3</Text>
+                </State>
+                <LeftClickIsPushButton>true</LeftClickIsPushButton>
+                <Connection>
+                  <ConfigKey>[Skin],grid_deck3</ConfigKey>
+                  <EmitOnDownPress>true</EmitOnDownPress>
+                </Connection>
+              </PushButton>
+              <PushButton>
+                <ObjectName>Grid_DeckTab4</ObjectName>
+                <Size>32f,30f</Size>
+                <NumberStates>2</NumberStates>
+                <State>
+                  <Number>0</Number>
+                  <Text>4</Text>
+                </State>
+                <State>
+                  <Number>1</Number>
+                  <Text>4</Text>
+                </State>
+                <LeftClickIsPushButton>true</LeftClickIsPushButton>
+                <Connection>
+                  <ConfigKey>[Skin],grid_deck4</ConfigKey>
+                  <EmitOnDownPress>true</EmitOnDownPress>
+                </Connection>
+              </PushButton>
+            </Children>
+          </WidgetGroup>
 
           <!-- Whose grid and key the loaded track plays with: RB (the
                export's) or BITE (Bite DJ's own analysis), off

@@ -1,5 +1,7 @@
 #include "effects/backends/builtin/graphiceqeffect.h"
 
+#include <algorithm>
+
 #include "audio/types.h"
 #include "effects/backends/effectmanifest.h"
 #include "effects/eqmode.h"
@@ -31,6 +33,19 @@ double bandGainDb(double parameterDb, EqMode mode) {
         return parameterDb;
     }
     return EqCurve::cutGainDb(mode, parameterDb / kMaxCutDb, kMaxCutDb);
+}
+
+// Deepest cut the two shelving bands can be designed at. fidlib's shelf
+// (RBJ cookbook, S = kQ) needs sqrt((A^2 + 1) / S - (A - 1)^2) with
+// A = 10^(dB / 40); for S > 1 that goes negative once A < 0.0925, i.e. below
+// -41.4 dB at S = 1.2247, and the filter comes back all NaN. Isolator mode
+// asks for EqCurve::kMinCutDb (-60) at the stop, which turned the whole main
+// / booth output into NaN whenever LOW or HIGH was turned fully down.
+// The peaking bands have no such limit.
+constexpr double kMinShelfDb = -40.0;
+
+double shelfGainDb(double db) {
+    return std::max(db, kMinShelfDb);
 }
 } // namespace
 
@@ -202,8 +217,8 @@ void GraphicEQEffect::processChannel(
         }
     } else {
         const EqMode mode = EqCurve::modeFromControlValue(m_pEqMode.get());
-        fLow = static_cast<float>(bandGainDb(m_pPotLow->value(), mode));
-        fHigh = static_cast<float>(bandGainDb(m_pPotHigh->value(), mode));
+        fLow = static_cast<float>(shelfGainDb(bandGainDb(m_pPotLow->value(), mode)));
+        fHigh = static_cast<float>(shelfGainDb(bandGainDb(m_pPotHigh->value(), mode)));
         for (int i = 0; i < 6; i++) {
             fMid[i] = static_cast<float>(bandGainDb(m_pPotMid[i]->value(), mode));
         }

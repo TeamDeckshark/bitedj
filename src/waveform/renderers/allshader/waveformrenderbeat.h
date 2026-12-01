@@ -2,8 +2,9 @@
 
 #include <QColor>
 
-#include "shaders/unicolorshader.h"
+#include "shaders/rgbashader.h"
 #include "util/class.h"
+#include "waveform/renderers/allshader/rgbadata.h"
 #include "waveform/renderers/allshader/vertexdata.h"
 #include "waveform/renderers/allshader/waveformrenderer.h"
 
@@ -25,13 +26,18 @@ class allshader::WaveformRenderBeat final : public allshader::WaveformRenderer {
     void initializeGL() override;
 
   private:
-    mixxx::UnicolorShader m_shader;
+    /// A vertical bar from x1 to x2, antialiased horizontally: a pixel the
+    /// bar only partly covers is drawn with that fraction of the alpha, so a
+    /// line at a fractional position slides smoothly instead of jumping a
+    /// whole pixel (Bite DJ sub-pixel scrolling).
+    void addVerticalBar(float x1, float y1, float x2, float y2, const QColor& color, float opacity);
+
+    mixxx::RGBAShader m_shader;
     QColor m_color;
     QColor m_downbeatColor;
     VertexData m_vertices;
-    VertexData m_fadingVertices;
-    VertexData m_downbeatVertices;
-    VertexData m_fadingDownbeatVertices;
+    RGBAData m_colors;
+    float m_devicePixelRatio;
 
     bool m_isSlipRenderer;
 

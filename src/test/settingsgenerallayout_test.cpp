@@ -148,18 +148,33 @@ bool writeGeneralOnlySettings(const QString& srcPath, const QString& dstPath) {
         children.parentNode().toElement().removeAttribute(QStringLiteral("persist"));
     }
 
-    const QDomNodeList groups = doc.elementsByTagName(QStringLiteral("WidgetGroup"));
-    for (int i = 0; i < groups.size(); ++i) {
-        QDomElement group = groups.at(i).toElement();
-        if (group.firstChildElement(QStringLiteral("ObjectName")).text() !=
-                QStringLiteral("Decks")) {
-            continue;
+    // The deck strips under the page (templates/deck_pair.xml, 80max) need a
+    // PlayerManager, which this harness does not start. Stand in at their
+    // full 80 so the page is tested with the least room it can get. Collected
+    // first: replacing while walking the live node list would skip entries.
+    const QDomNodeList templates = doc.elementsByTagName(QStringLiteral("Template"));
+    QList<QDomElement> deckPairs;
+    for (int i = 0; i < templates.size(); ++i) {
+        const QDomElement tmpl = templates.at(i).toElement();
+        if (tmpl.attribute(QStringLiteral("src")).endsWith(
+                    QStringLiteral("templates/deck_pair.xml"))) {
+            deckPairs.append(tmpl);
         }
-        // The deck strip is 0me,80max; stand in at its full 80 so the page is
-        // tested with the least room it can get.
-        group.removeChild(group.firstChildElement(QStringLiteral("Children")));
-        group.firstChildElement(QStringLiteral("Size")).firstChild().setNodeValue(
-                QStringLiteral("0me,80f"));
+    }
+    if (deckPairs.isEmpty()) {
+        // Nothing would stand in for the decks, and parsing the real ones
+        // crashes without a PlayerManager; fail here instead.
+        return false;
+    }
+    for (QDomElement& tmpl : deckPairs) {
+        QDomElement standIn = doc.createElement(QStringLiteral("WidgetGroup"));
+        QDomElement name = doc.createElement(QStringLiteral("ObjectName"));
+        name.appendChild(doc.createTextNode(QStringLiteral("Decks")));
+        QDomElement size = doc.createElement(QStringLiteral("Size"));
+        size.appendChild(doc.createTextNode(QStringLiteral("0me,80f")));
+        standIn.appendChild(name);
+        standIn.appendChild(size);
+        tmpl.parentNode().replaceChild(standIn, tmpl);
     }
 
     QFile dst(dstPath);

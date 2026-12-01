@@ -1,12 +1,15 @@
 #pragma once
 
 #include <QJSValue>
+#include <algorithm>
 #include <utility>
 
 #include "controllers/controller.h"
 #include "controllers/midi/legacymidicontrollermappingfilehandler.h"
 #include "controllers/midi/midimessage.h"
 #include "controllers/softtakeover.h"
+
+class ControlProxy;
 
 class MidiOutputHandler;
 class MidiController;
@@ -92,6 +95,8 @@ class MidiController : public Controller {
     void learnTemporaryInputMappings(const MidiInputMappings& mappings);
     void clearTemporaryInputMappings();
     void commitTemporaryInputMappings();
+    // Bite DJ: [BiteDJ],deck_layer changed (see DeckLayer).
+    void slotDeckLayerChanged(double value);
 
   private:
     void processInputMapping(
@@ -116,6 +121,12 @@ class MidiController : public Controller {
     SoftTakeoverCtrl m_st;
     QList<QPair<MidiInputMapping, unsigned char>> m_fourteen_bit_queued_mappings;
 
+    // Bite DJ: which deck pair the mapping's [Channel1] / [Channel2] address
+    // (DeckLayer). The bindings keep their virtual keys; inputs are remapped
+    // as they arrive and the output handlers are rebuilt on a switch.
+    ControlProxy* m_pDeckLayer = nullptr;
+    int m_deckLayer = 0;
+
     // So it can access sendShortMsg()
     friend class MidiOutputHandler;
     friend class MidiControllerTest;
@@ -136,7 +147,13 @@ class MidiControllerJSProxy : public ControllerJSProxy {
     Q_INVOKABLE void sendShortMsg(unsigned char status,
             unsigned char byte1,
             unsigned char byte2) {
-        m_pMidiController->sendShortMsg(status, byte1, byte2);
+        // Bite DJ: a data byte is 7-bit. ALSA's sequencer encoder reads a
+        // byte of 0x80 or more as a new status byte and silently drops the
+        // message, so a mapping scaling a level past 127 (vu_meter * 150)
+        // lit nothing exactly when the level was highest. Clamp the value so
+        // it arrives as full scale instead.
+        m_pMidiController->sendShortMsg(
+                status, byte1, std::min<unsigned char>(byte2, 0x7F));
     }
 
     Q_INVOKABLE void sendSysexMsg(const QList<int>& data, unsigned int length = 0) {

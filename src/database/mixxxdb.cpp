@@ -26,6 +26,22 @@ const QString kUriPrefix = QStringLiteral("file://");
 
 const QString kDefaultFileName = QStringLiteral("mixxxdb.sqlite");
 
+// Bite DJ: the library database is an index of what the plugged-in drives
+// hold, rebuilt by scanning them; everything the DJ keeps lives on each
+// drive's .bitedj stores. So it is kept in memory and never touches the SD
+// card. SQLite's memdb VFS gives every connection in the process that names
+// the same path ("/" first) the same database, and a connection that finds it
+// locked waits on the busy handler as it would for a file. (The shared-cache
+// ":memory:" mode the tests use locks per table and fails a blocked statement
+// at once with SQLITE_LOCKED instead of waiting.) Its locking is stricter than
+// a file's under WAL, though: no reader can start while a write transaction
+// is open, so a library read waits for the transaction in progress to commit.
+// Writers keep their transactions short and waiting connections poll every
+// millisecond; see configureMemDb() in dbconnection.cpp. The
+// database goes when its last connection closes, which the pool's keep-alive
+// connection prevents until Mixxx exits.
+const QString kInMemoryDatabaseUri = QStringLiteral("file:/mixxxdb?vfs=memdb");
+
 const QString kUserName = QStringLiteral("mixxx");
 
 const QString kPassword = QStringLiteral("mixxx");
@@ -37,6 +53,13 @@ mixxx::DbConnection::Params dbConnectionParams(
     mixxx::DbConnection::Params params;
     params.type = kType;
     params.connectOptions = kConnectOptions;
+    params.userName = kUserName;
+    params.password = kPassword;
+    if (!inMemoryConnection) {
+        params.filePath = kInMemoryDatabaseUri;
+        params.keepAlive = true;
+        return params;
+    }
     params.filePath = kUriPrefix;
     const QString absFilePath =
             QDir(pConfig->getSettingsPath()).absoluteFilePath(kDefaultFileName);
@@ -53,11 +76,7 @@ mixxx::DbConnection::Params dbConnectionParams(
     //
     // See also:
     // https://www.sqlite.org/inmemorydb.html
-    if (inMemoryConnection) {
-        params.filePath += QStringLiteral("?mode=memory&cache=shared");
-    }
-    params.userName = kUserName;
-    params.password = kPassword;
+    params.filePath += QStringLiteral("?mode=memory&cache=shared");
     return params;
 }
 

@@ -61,7 +61,28 @@ namespace allshader {
 WaveformRenderBeat::WaveformRenderBeat(WaveformWidgetRenderer* waveformWidget,
         ::WaveformRendererAbstract::PositionSource type)
         : WaveformRenderer(waveformWidget),
+          m_devicePixelRatio(1.f),
           m_isSlipRenderer(type == ::WaveformRendererAbstract::Slip) {
+}
+
+void WaveformRenderBeat::addVerticalBar(
+        float x1, float y1, float x2, float y2, const QColor& color, float opacity) {
+    const float r = color.redF();
+    const float g = color.greenF();
+    const float b = color.blueF();
+    const float a = color.alphaF() * opacity;
+    // Coverage is per device pixel.
+    const float dpr = m_devicePixelRatio;
+    const float d1 = x1 * dpr;
+    const float d2 = x2 * dpr;
+    for (float p = std::floor(d1); p < d2; p += 1.f) {
+        const float coverage = std::min(d2, p + 1.f) - std::max(d1, p);
+        if (coverage < 0.004f) {
+            continue;
+        }
+        m_vertices.addRectangle(p / dpr, y1, (p + 1.f) / dpr, y2);
+        m_colors.addForRectangle(r, g, b, a * std::min(coverage, 1.f));
+    }
 }
 
 void WaveformRenderBeat::initializeGL() {
@@ -103,6 +124,11 @@ void WaveformRenderBeat::paintGL() {
     const bool paintDownbeats = m_downbeatColor.isValid();
 
     const float devicePixelRatio = m_waveformRenderer->getDevicePixelRatio();
+    m_devicePixelRatio = devicePixelRatio;
+    // Bite DJ: while the deck scrolls, beats sit at their exact fractional
+    // positions (antialiased, see addVerticalBar); at rest they are snapped to
+    // the pixel grid so the grid stays crisp.
+    const bool snapToPixels = !m_waveformRenderer->isScrolling(positionType);
 
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -171,16 +197,13 @@ void WaveformRenderBeat::paintGL() {
     // The lines halfway between the kept ones, drawn while fading out.
     const int fadingOffset = stride / 2;
 
-    // A downbeat is a line plus two arrow triangles: twice a line's vertices.
-    const int reserved = numBeatsInRange * numVerticesPerLine * 2;
+    // A line covers at most 3 pixels when antialiased (a downbeat at a
+    // fractional position) plus a downbeat's two arrow triangles.
+    const int reserved = numBeatsInRange * numVerticesPerLine * 5;
     m_vertices.clear();
     m_vertices.reserve(reserved);
-    m_fadingVertices.clear();
-    m_downbeatVertices.clear();
-    m_fadingDownbeatVertices.clear();
-    if (paintDownbeats) {
-        m_downbeatVertices.reserve(reserved);
-    }
+    m_colors.clear();
+    m_colors.reserve(reserved);
 
     auto it = trackBeats->iteratorFrom(startPosition);
 
@@ -220,7 +243,9 @@ void WaveformRenderBeat::paintGL() {
                 m_waveformRenderer->transformSamplePositionInRendererWorld(
                         beatPosition, positionType);
 
-        xBeatPoint = qRound(xBeatPoint * devicePixelRatio) / devicePixelRatio;
+        if (snapToPixels) {
+            xBeatPoint = qRound(xBeatPoint * devicePixelRatio) / devicePixelRatio;
+        }
 
         const float x1 = static_cast<float>(xBeatPoint);
         const float x2 = x1 + 1.f;
@@ -228,30 +253,37 @@ void WaveformRenderBeat::paintGL() {
 
         const bool isDownbeat = paintDownbeats &&
                 positiveModulo(beatIndex, kBeatsPerBar) == 0;
+        const float opacity = isFading ? droppedOpacity : 1.f;
 
-        VertexData& target = isDownbeat
-                ? (isFading ? m_fadingDownbeatVertices : m_downbeatVertices)
-                : (isFading ? m_fadingVertices : m_vertices);
         if (isDownbeat) {
             // Widen the line evenly on both sides of the beat.
             const float grow = (kDownbeatLineWidth - (x2 - x1)) / 2;
-            target.addRectangle(x1 - grow, 0.f, x2 + grow, y2);
+            addVerticalBar(x1 - grow, 0.f, x2 + grow, y2, m_downbeatColor, opacity);
             const float xMid = (x1 + x2) / 2;
-            target.addTriangle({xMid - kDownbeatArrowHalfWidth, 0.f},
+            const float r = m_downbeatColor.redF();
+            const float g = m_downbeatColor.greenF();
+            const float b = m_downbeatColor.blueF();
+            const float a = m_downbeatColor.alphaF() * opacity;
+            m_vertices.addTriangle({xMid - kDownbeatArrowHalfWidth, 0.f},
                     {xMid + kDownbeatArrowHalfWidth, 0.f},
                     {xMid, kDownbeatArrowLength});
-            target.addTriangle({xMid - kDownbeatArrowHalfWidth, y2},
+            m_colors.addForTriangle(r, g, b, a);
+            m_vertices.addTriangle({xMid - kDownbeatArrowHalfWidth, y2},
                     {xMid + kDownbeatArrowHalfWidth, y2},
                     {xMid, y2 - kDownbeatArrowLength});
+            m_colors.addForTriangle(r, g, b, a);
         } else {
             const float inset = y2 * (1.f - kBeatLineLength) / 2;
-            target.addRectangle(x1, inset, x2, y2 - inset);
+            addVerticalBar(x1, inset, x2, y2 - inset, m_color, opacity);
         }
     }
 
-    DEBUG_ASSERT(reserved >=
-            m_vertices.size() + m_fadingVertices.size() +
-                    m_downbeatVertices.size() + m_fadingDownbeatVertices.size());
+    DEBUG_ASSERT(reserved >= m_vertices.size());
+    DEBUG_ASSERT(m_vertices.size() == m_colors.size());
+
+    if (m_vertices.size() == 0) {
+        return;
+    }
 
     const int positionLocation = m_shader.positionLocation();
     const int matrixLocation = m_shader.matrixLocation();
@@ -259,30 +291,19 @@ void WaveformRenderBeat::paintGL() {
 
     m_shader.bind();
     m_shader.enableAttributeArray(positionLocation);
+    m_shader.enableAttributeArray(colorLocation);
 
     const QMatrix4x4 matrix = matrixForWidgetGeometry(m_waveformRenderer, false);
     m_shader.setUniformValue(matrixLocation, matrix);
 
-    const auto drawBeatLines = [&](const VertexData& vertices, QColor color, float opacity) {
-        if (vertices.size() == 0) {
-            return;
-        }
-        color.setAlphaF(color.alphaF() * opacity);
-        m_shader.setAttributeArray(
-                positionLocation, GL_FLOAT, vertices.constData(), 2);
-        m_shader.setUniformValue(colorLocation, color);
-        glDrawArrays(GL_TRIANGLES, 0, vertices.size());
-    };
-
-    drawBeatLines(m_vertices, m_color, 1.f);
-    drawBeatLines(m_fadingVertices, m_color, droppedOpacity);
-
-    if (paintDownbeats) {
-        drawBeatLines(m_downbeatVertices, m_downbeatColor, 1.f);
-        drawBeatLines(m_fadingDownbeatVertices, m_downbeatColor, droppedOpacity);
-    }
+    m_shader.setAttributeArray(
+            positionLocation, GL_FLOAT, m_vertices.constData(), 2);
+    m_shader.setAttributeArray(
+            colorLocation, GL_FLOAT, m_colors.constData(), 4);
+    glDrawArrays(GL_TRIANGLES, 0, m_vertices.size());
 
     m_shader.disableAttributeArray(positionLocation);
+    m_shader.disableAttributeArray(colorLocation);
     m_shader.release();
 }
 

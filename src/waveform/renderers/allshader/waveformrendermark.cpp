@@ -236,14 +236,17 @@ void allshader::WaveformRenderMark::paintGL() {
             continue;
         }
 
-        const float currentMarkPoint =
-                std::round(
-                        static_cast<float>(
-                                m_waveformRenderer
-                                        ->transformSamplePositionInRendererWorld(
-                                                samplePosition)) *
-                        devicePixelRatio) /
-                devicePixelRatio;
+        // Bite DJ: a scrolling deck draws its marks at their exact
+        // fractional position (the texture is linearly filtered, so it slides
+        // smoothly with the waveform); at rest they snap to the pixel grid to
+        // stay crisp.
+        float currentMarkPoint = static_cast<float>(
+                m_waveformRenderer->transformSamplePositionInRendererWorld(
+                        samplePosition));
+        if (!m_waveformRenderer->isScrolling()) {
+            currentMarkPoint = std::round(currentMarkPoint * devicePixelRatio) /
+                    devicePixelRatio;
+        }
         if (pMark->isShowUntilNext() &&
                 samplePosition >= playPosition + 1.0 &&
                 samplePosition < nextMarkPosition) {

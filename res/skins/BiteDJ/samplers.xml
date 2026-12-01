@@ -165,6 +165,12 @@
                    also stops taking taps that could only select an empty
                    deck. Layout-neutral — a WidgetGroup's layout defaults to
                    zero spacing and margins. -->
+              <!-- Two variants, one hidden: decks 1-2, or 1-4 with four decks
+                   on ([BiteDJ],four_decks). Separate groups rather than two
+                   segments that hide, so the last one shown is always the
+                   SettingsSegmentRight that rounds the strip's end. Four
+                   read D1-D4 (as RELATED on Browse does): four DECK N
+                   segments squeezed the SOURCE label off its row. -->
               <WidgetGroup>
                 <ObjectName>SamplersSegmented</ObjectName>
                 <Layout>horizontal</Layout>
@@ -174,34 +180,123 @@
                     <Layout>horizontal</Layout>
                     <Size>0me,0me</Size>
                     <Children>
-                      <Template src="skin:templates/setting_segment_button.xml">
-                        <SetVariable name="ObjectName">SettingsSegmentLeft</SetVariable>
-                        <SetVariable name="Text">Deck 1</SetVariable>
-                        <SetVariable name="ConfigKey">[Samplers],source_deck_index</SetVariable>
-                        <SetVariable name="Value">0</SetVariable>
-                      </Template>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <Size>0me,0me</Size>
+                        <Children>
+                          <Template src="skin:templates/setting_segment_button.xml">
+                            <SetVariable name="ObjectName">SettingsSegmentLeft</SetVariable>
+                            <SetVariable name="Text">Deck 1</SetVariable>
+                            <SetVariable name="ConfigKey">[Samplers],source_deck_index</SetVariable>
+                            <SetVariable name="Value">0</SetVariable>
+                          </Template>
+                        </Children>
+                        <Connection>
+                          <ConnectValueFromWidget>false</ConnectValueFromWidget>
+                          <ConfigKey>[Channel1],track_loaded</ConfigKey>
+                          <BindProperty>enabled</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <Size>0me,0me</Size>
+                        <Children>
+                          <Template src="skin:templates/setting_segment_button.xml">
+                            <SetVariable name="ObjectName">SettingsSegmentRight</SetVariable>
+                            <SetVariable name="Text">Deck 2</SetVariable>
+                            <SetVariable name="ConfigKey">[Samplers],source_deck_index</SetVariable>
+                            <SetVariable name="Value">1</SetVariable>
+                          </Template>
+                        </Children>
+                        <Connection>
+                          <ConnectValueFromWidget>false</ConnectValueFromWidget>
+                          <ConfigKey>[Channel2],track_loaded</ConfigKey>
+                          <BindProperty>enabled</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
                     </Children>
                     <Connection>
-                      <ConnectValueFromWidget>false</ConnectValueFromWidget>
-                      <ConfigKey>[Channel1],track_loaded</ConfigKey>
-                      <BindProperty>enabled</BindProperty>
+                      <ConfigKey>[BiteDJ],four_decks</ConfigKey>
+                  <Transform><Not/></Transform>
+                      <BindProperty>visible</BindProperty>
                     </Connection>
                   </WidgetGroup>
                   <WidgetGroup>
                     <Layout>horizontal</Layout>
                     <Size>0me,0me</Size>
                     <Children>
-                      <Template src="skin:templates/setting_segment_button.xml">
-                        <SetVariable name="ObjectName">SettingsSegmentRight</SetVariable>
-                        <SetVariable name="Text">Deck 2</SetVariable>
-                        <SetVariable name="ConfigKey">[Samplers],source_deck_index</SetVariable>
-                        <SetVariable name="Value">1</SetVariable>
-                      </Template>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <Size>0me,0me</Size>
+                        <Children>
+                          <Template src="skin:templates/setting_segment_button.xml">
+                            <SetVariable name="ObjectName">SettingsSegmentLeft</SetVariable>
+                            <SetVariable name="Text">D1</SetVariable>
+                            <SetVariable name="ConfigKey">[Samplers],source_deck_index</SetVariable>
+                            <SetVariable name="Value">0</SetVariable>
+                          </Template>
+                        </Children>
+                        <Connection>
+                          <ConnectValueFromWidget>false</ConnectValueFromWidget>
+                          <ConfigKey>[Channel1],track_loaded</ConfigKey>
+                          <BindProperty>enabled</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <Size>0me,0me</Size>
+                        <Children>
+                          <Template src="skin:templates/setting_segment_button.xml">
+                            <SetVariable name="ObjectName">SettingsSegmentMid</SetVariable>
+                            <SetVariable name="Text">D2</SetVariable>
+                            <SetVariable name="ConfigKey">[Samplers],source_deck_index</SetVariable>
+                            <SetVariable name="Value">1</SetVariable>
+                          </Template>
+                        </Children>
+                        <Connection>
+                          <ConnectValueFromWidget>false</ConnectValueFromWidget>
+                          <ConfigKey>[Channel2],track_loaded</ConfigKey>
+                          <BindProperty>enabled</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <Size>0me,0me</Size>
+                        <Children>
+                          <Template src="skin:templates/setting_segment_button.xml">
+                            <SetVariable name="ObjectName">SettingsSegmentMid</SetVariable>
+                            <SetVariable name="Text">D3</SetVariable>
+                            <SetVariable name="ConfigKey">[Samplers],source_deck_index</SetVariable>
+                            <SetVariable name="Value">2</SetVariable>
+                          </Template>
+                        </Children>
+                        <Connection>
+                          <ConnectValueFromWidget>false</ConnectValueFromWidget>
+                          <ConfigKey>[Channel3],track_loaded</ConfigKey>
+                          <BindProperty>enabled</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <Size>0me,0me</Size>
+                        <Children>
+                          <Template src="skin:templates/setting_segment_button.xml">
+                            <SetVariable name="ObjectName">SettingsSegmentRight</SetVariable>
+                            <SetVariable name="Text">D4</SetVariable>
+                            <SetVariable name="ConfigKey">[Samplers],source_deck_index</SetVariable>
+                            <SetVariable name="Value">3</SetVariable>
+                          </Template>
+                        </Children>
+                        <Connection>
+                          <ConnectValueFromWidget>false</ConnectValueFromWidget>
+                          <ConfigKey>[Channel4],track_loaded</ConfigKey>
+                          <BindProperty>enabled</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
                     </Children>
                     <Connection>
-                      <ConnectValueFromWidget>false</ConnectValueFromWidget>
-                      <ConfigKey>[Channel2],track_loaded</ConfigKey>
-                      <BindProperty>enabled</BindProperty>
+                      <ConfigKey>[BiteDJ],four_decks</ConfigKey>
+                      <BindProperty>visible</BindProperty>
                     </Connection>
                   </WidgetGroup>
                 </Children>
@@ -349,19 +444,9 @@
         <Size>0me,0me</Size>
       </WidgetGroup>
 
-      <WidgetGroup>
-        <ObjectName>Decks</ObjectName>
-        <Layout>horizontal</Layout>
-        <Size>0me,80max</Size>
-        <Children>
-          <Template src="skin:deck.xml">
-            <SetVariable name="channel">1</SetVariable>
-          </Template>
-          <Template src="skin:deck.xml">
-            <SetVariable name="channel">2</SetVariable>
-          </Template>
-        </Children>
-      </WidgetGroup>
+      <Template src="skin:templates/deck_pair.xml">
+        <SetVariable name="height">80max</SetVariable>
+      </Template>
     </Children>
   </WidgetGroup>
 </Template>

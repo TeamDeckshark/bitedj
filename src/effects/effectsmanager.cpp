@@ -2,6 +2,10 @@
 
 #include <QDir>
 #include <QMetaType>
+#include <QSaveFile>
+
+#include <fcntl.h>
+#include <unistd.h>
 
 #include "effects/backends/builtin/graphiceqeffect.h"
 #include "effects/chains/equalizereffectchain.h"
@@ -17,10 +21,20 @@
 #include "effects/visibleeffectslist.h"
 #include "engine/effects/engineeffectsmanager.h"
 #include "util/assert.h"
+#include "util/logging.h"
 
 namespace {
 const unsigned int kEffectMessagePipeFifoSize = 2048;
 const QString kEffectsXmlFile = QStringLiteral("effects.xml");
+
+// Bite DJ: how often the live effects state is checked against effects.xml.
+// The unit is switched off at the wall, so the stock save in the destructor
+// never runs and every effect, parameter and super knob a DJ set up came back
+// as it was in the last effects.xml that happened to be written. This is also
+// the most a power cut can lose: changes are on the card within this long.
+// A check that finds nothing changed writes nothing; turning a knob for a
+// minute costs one write per interval, not one per change.
+constexpr int kEffectsXmlAutoSaveIntervalMs = 5000;
 } // anonymous namespace
 
 EffectsManager::EffectsManager(
@@ -73,6 +87,7 @@ EffectsManager::EffectsManager(
 EffectsManager::~EffectsManager() {
     m_pMessenger->initiateShutdown();
 
+    m_effectsXmlAutoSaveTimer.stop();
     saveEffectsXml();
 
     // The EffectChains must be deleted before the EffectsBackends in case
@@ -118,10 +133,10 @@ void EffectsManager::setup() {
         pOutputSlot->loadEffectWithDefaults(pGraphicEq);
     }
 
-    // The Levels page's band gains survive a power-off. effects.xml is only
-    // written on a clean shutdown, and the unit is switched off at the wall,
-    // so each band also goes to mixxx.cfg (crash-safe autosave) the moment it
-    // changes, and that copy wins over effects.xml here. Set through a proxy
+    // The Levels page's band gains survive a power-off. They predate the
+    // effects.xml autosave below, when that file was only written on a clean
+    // shutdown, so each band also goes to mixxx.cfg (crash-safe autosave) the
+    // moment it changes, and that copy wins over effects.xml here. Set through a proxy
     // so the parameter slot hears it, as it would a knob.
     const unsigned int numBands = pOutputSlot->numParameters(EffectParameterType::Knob);
     for (unsigned int band = 1; band <= numBands; ++band) {
@@ -142,6 +157,21 @@ void EffectsManager::setup() {
         });
         m_masterEqBands.push_back(std::move(pBand));
     }
+
+    // Bite DJ: from here on effects.xml follows the live state (see
+    // kEffectsXmlAutoSaveIntervalMs). Not any earlier: until readEffectsXml()
+    // has run, the live state is the defaults, and saving it would replace
+    // the DJ's file with them. The baseline is what was just loaded, so a boot
+    // that changes nothing writes nothing.
+    m_savedEffectsXml = effectsXml();
+    m_effectsXmlAutoSaveTimer.setInterval(kEffectsXmlAutoSaveIntervalMs);
+    m_effectsXmlAutoSaveTimer.callOnTimeout([this] {
+        saveEffectsXml();
+    });
+    m_effectsXmlAutoSaveTimer.start();
+    qDebug().nospace() << "EffectsManager: effects.xml autosave armed: checked every "
+                       << kEffectsXmlAutoSaveIntervalMs << " ms, written only when it differs from the "
+                       << m_savedEffectsXml.size() << "-byte state just loaded";
 }
 
 void EffectsManager::registerInputChannel(const ChannelHandleAndGroup& handle_group) {
@@ -205,6 +235,10 @@ void EffectsManager::addDeck(const ChannelHandleAndGroup& deckHandleGroup) {
     // previous state.
     if (m_initializedFromEffectsXml) {
         readEffectsXmlSingleDeck(deckHandleGroup.m_name);
+        // What was just loaded for the deck is already in the file.
+        if (m_effectsXmlAutoSaveTimer.isActive()) {
+            m_savedEffectsXml = effectsXml();
+        }
     }
 }
 
@@ -339,6 +373,38 @@ void EffectsManager::readEffectsXmlSingleDeck(const QString& deckGroup) {
 }
 
 void EffectsManager::saveEffectsXml() {
+    const QByteArray xml = effectsXml();
+    // Empty only when the state could not be read out, which must never
+    // replace the DJ's file.
+    if (xml.isEmpty() || xml == m_savedEffectsXml) {
+        ++m_effectsXmlUnchangedChecks;
+        return;
+    }
+    QElapsedTimer writeTimer;
+    writeTimer.start();
+    if (!writeEffectsXml(xml)) {
+        return;
+    }
+    // Bite DJ: one line per write at --log-level debug: how often effects.xml
+    // really reaches the card, and how many checks in between found it already
+    // up to date.
+    if (mixxx::Logging::enabled(mixxx::LogLevel::Debug)) {
+        qDebug().nospace() << "EffectsManager: wrote effects.xml, " << xml.size()
+                           << " bytes, written+fsynced in " << writeTimer.elapsed()
+                           << " ms; "
+                           << (m_sinceEffectsXmlWrite.isValid()
+                                              ? QString::number(m_sinceEffectsXmlWrite.elapsed()) +
+                                                      QStringLiteral(" ms after the previous write")
+                                              : QStringLiteral("first write this session"))
+                           << ", " << m_effectsXmlUnchangedChecks
+                           << " check(s) in between found nothing to write";
+    }
+    m_savedEffectsXml = xml;
+    m_effectsXmlUnchangedChecks = 0;
+    m_sinceEffectsXmlWrite.start();
+}
+
+QByteArray EffectsManager::effectsXml() {
     QDomDocument doc(EffectXml::kRoot);
     doc.setContent(EffectXml::kFileHeader);
     QDomElement rootElement = doc.createElement(EffectXml::kRoot);
@@ -353,7 +419,7 @@ void EffectsManager::saveEffectsXml() {
         eqIt.next();
         const auto pEffectSlot = eqIt.value()->getEffectSlot(0);
         VERIFY_OR_DEBUG_ASSERT(pEffectSlot) {
-            return;
+            return QByteArray();
         }
         auto pManifest = pEffectSlot->getManifest();
         eqEffectManifests.insert(eqIt.key(), pManifest);
@@ -393,15 +459,39 @@ void EffectsManager::saveEffectsXml() {
 
     m_pVisibleEffectsList->saveEffectsXml(&doc, m_pBackendManager);
 
+    return doc.toString().toUtf8();
+}
+
+// Bite DJ: replace effects.xml atomically and durably. The stock code
+// truncated the file in place, so a power cut during a save (which, with the
+// autosave, is any time) could leave it empty: every effect back to defaults.
+// Now a reader sees the whole old file or the whole new one, and the new one
+// is on the card before the rename publishes it (see ConfigObject::save()).
+bool EffectsManager::writeEffectsXml(const QByteArray& xml) {
     QDir settingsPath(m_pConfig->getSettingsPath());
     if (!settingsPath.exists()) {
-        return;
+        return false;
     }
-    QFile file(settingsPath.absoluteFilePath(kEffectsXmlFile));
-    if (!file.open(QIODevice::Truncate | QIODevice::WriteOnly)) {
+    QSaveFile file(settingsPath.absoluteFilePath(kEffectsXmlFile));
+    if (!file.open(QIODevice::WriteOnly)) {
         qWarning() << "EffectsManager: could not save effects.xml file";
-        return;
+        return false;
     }
-    file.write(doc.toString().toUtf8());
-    file.close();
+    if (file.write(xml) != xml.size() || !file.flush() || ::fsync(file.handle()) != 0) {
+        qWarning() << "EffectsManager: could not write effects.xml file";
+        file.cancelWriting();
+        return false;
+    }
+    if (!file.commit()) {
+        qWarning() << "EffectsManager: could not replace effects.xml file:"
+                   << file.errorString();
+        return false;
+    }
+    const int dirFd = ::open(QFile::encodeName(settingsPath.absolutePath()).constData(),
+            O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (dirFd >= 0) {
+        ::fsync(dirFd);
+        ::close(dirFd);
+    }
+    return true;
 }

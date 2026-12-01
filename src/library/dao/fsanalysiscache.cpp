@@ -7,6 +7,7 @@
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QStorageInfo>
+#include <QUrl>
 #include <QtGlobal>
 #include <utility>
 
@@ -145,7 +146,18 @@ QSqlDatabase FsAnalysisCache::databaseForTrack(
                     .arg(static_cast<qulonglong>(reinterpret_cast<quintptr>(this)))
                     .arg(static_cast<qulonglong>(qHash(rootPath)));
     QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
-    db.setDatabaseName(dbPath);
+    if (writable) {
+        db.setDatabaseName(dbPath);
+    } else {
+        // A write-protected drive cannot change under us, and saying so is
+        // what lets SQLite open a WAL-mode cache (see openConnection()) there
+        // at all: it would otherwise need to create the -shm file beside it.
+        // Also skips the locking a read-only filesystem cannot do anyway.
+        QUrl url = QUrl::fromLocalFile(dbPath);
+        url.setQuery(QStringLiteral("immutable=1"));
+        db.setConnectOptions(QStringLiteral("QSQLITE_OPEN_READONLY;QSQLITE_OPEN_URI"));
+        db.setDatabaseName(url.toString(QUrl::FullyEncoded));
+    }
 
     // Open the cache, recovering once from a corrupt/undeserializable database file
     // by deleting it so a fresh one is created in its place. Only attempted on a
@@ -193,6 +205,32 @@ bool FsAnalysisCache::openConnection(QSqlDatabase& db, bool writable, QSqlError*
     }
 
     if (writable) {
+        // Bite DJ: keep the cache in write-ahead-log mode. In the default
+        // rollback-journal mode every commit creates, fsyncs and deletes a
+        // journal beside the database and fsyncs the database too — on FAT each
+        // of those also rewrites the directory and the FAT — and a writer holds
+        // a lock that makes every reader wait in SQLite's busy handler. Several
+        // connections use this file at once (TrackDAO's, its writer's, each
+        // analyzer's, RekordboxAnalysis'), and a field capture (20261125.1) had
+        // the GUI thread waiting 15 s on an analyzer's commit to a slow stick.
+        // Under WAL a commit is one append and one fsync of the -wal file, and
+        // readers never wait for the writer. The mode is stored in the file, so
+        // this only does anything the first time; a failure (another connection
+        // mid-write, or a filesystem that cannot map the -shm file) just leaves
+        // the journal mode as it was, and a later open tries again.
+        // Closing the last connection checkpoints the log and deletes the -wal
+        // and -shm files, which the eject does; a drive pulled without one
+        // keeps them, and the next open replays the log.
+        QSqlQuery walQuery(db);
+        if (!walQuery.exec(QStringLiteral("PRAGMA journal_mode=WAL")) || !walQuery.next() ||
+                walQuery.value(0).toString().compare(
+                        QStringLiteral("wal"), Qt::CaseInsensitive) != 0) {
+            qInfo() << "FsAnalysisCache: could not switch" << db.databaseName()
+                    << "to WAL mode; keeping its journal mode"
+                    << walQuery.lastError().text();
+        }
+        walQuery.finish();
+
         // Creating (or touching) the schema reads sqlite_master, which is the first
         // access that surfaces a corrupt/non-SQLite file.
         QSqlQuery query(db);

@@ -91,6 +91,7 @@ TrackDAO::TrackDAO(CueDAO& cueDao,
           m_libraryHashDao(libraryHashDao),
           m_pConfig(pConfig),
           m_fsAnalysisCache(pConfig),
+          m_pFsAnalysisWriter(std::make_unique<FsAnalysisWriter>(pConfig)),
           m_trackLocationIdColumn(UndefinedRecordIndex),
           m_queryLibraryIdColumn(UndefinedRecordIndex),
           m_queryLibraryMixxxDeletedColumn(UndefinedRecordIndex) {
@@ -846,10 +847,12 @@ TrackId TrackDAO::addTracksAddTrack(const TrackPointer& pTrack, bool unremove) {
         pTrack->setDateAdded(trackDateAdded);
 
         if (m_fsAnalysisCache.isEnabled()) {
-            m_fsAnalysisCache.saveTrackAnalyses(
-                    pTrack->getLocation(),
-                    pTrack->getWaveform(),
-                    pTrack->getWaveformSummary());
+            // Queued, not written: see FsAnalysisWriter. Everything else
+            // that goes to the drive from here is too.
+            FsAnalysisWriter::Save save;
+            save.hasAnalyses = true;
+            save.waveform = pTrack->getWaveform();
+            save.waveformSummary = pTrack->getWaveformSummary();
             // Beats and keys blobs live on the stick alongside the waveform blobs
             // when the fs cache is on — bindTrackLibraryValues() above wrote empty
             // versions for them, so a home DB wipe (firmware update, or the boot
@@ -864,13 +867,14 @@ TrackId TrackDAO::addTracksAddTrack(const TrackPointer& pTrack, bool unremove) {
             // while the analyzer is writing to the same file).
             const FsBeatsAndKeys onDrive = adoptFsCacheBeatsAndKeys(pTrack.get());
             if (!onDrive.beats && pTrack->getBeats()) {
-                m_fsAnalysisCache.saveTrackBeats(
-                        pTrack->getLocation(), pTrack->getBeats());
+                save.hasBeats = true;
+                save.beats = pTrack->getBeats();
             }
             if (!onDrive.keys && !pTrack->getKeys().getVersion().isEmpty()) {
-                m_fsAnalysisCache.saveTrackKeys(
-                        pTrack->getLocation(), pTrack->getKeys());
+                save.hasKeys = true;
+                save.keys = pTrack->getKeys();
             }
+            m_pFsAnalysisWriter->save(pTrack->getLocation(), save);
         } else if (m_fsAnalysisCache.isHomeCacheEnabled()) {
             m_analysisDao.saveTrackAnalyses(
                     trackId,
@@ -896,7 +900,21 @@ TrackDAO::FsBeatsAndKeys TrackDAO::adoptFsCacheBeatsAndKeys(Track* pTrack) const
     // (the header was never parsed) — Beats::fromByteArray() needs it to
     // reconstruct positions, so leave the temporary constant-tempo grid the
     // BPM path already installed rather than build a nonsense one.
-    if (sampleRate.isValid()) {
+    // A save still on its way to the drive is newer than what the drive holds.
+    const std::optional<mixxx::BeatsPointer> pendingBeats =
+            m_pFsAnalysisWriter->pendingBeats(trackLocation);
+    if (pendingBeats) {
+        // Pending, so this unit wrote it: take it as found even when it is a
+        // clear, as the drive will hold exactly that once the save lands.
+        found.beats = true;
+        if (*pendingBeats) {
+            if (pTrack->isBpmLocked()) {
+                pTrack->trySetAndLockBeats(*pendingBeats);
+            } else {
+                pTrack->trySetBeats(*pendingBeats);
+            }
+        }
+    } else if (sampleRate.isValid()) {
         mixxx::BeatsPointer pFsBeats =
                 m_fsAnalysisCache.getTrackBeats(trackLocation, sampleRate);
         if (pFsBeats) {
@@ -908,7 +926,10 @@ TrackDAO::FsBeatsAndKeys TrackDAO::adoptFsCacheBeatsAndKeys(Track* pTrack) const
             }
         }
     }
-    std::optional<Keys> fsKeys = m_fsAnalysisCache.getTrackKeys(trackLocation);
+    std::optional<Keys> fsKeys = m_pFsAnalysisWriter->pendingKeys(trackLocation);
+    if (!fsKeys) {
+        fsKeys = m_fsAnalysisCache.getTrackKeys(trackLocation);
+    }
     if (fsKeys) {
         found.keys = true;
         pTrack->setKeys(*fsKeys);
@@ -1829,14 +1850,19 @@ bool TrackDAO::updateTrack(const Track& track) const {
     // time.elapsed().formatMillisWithUnit() << "Now updating cues";
     // time.start();
     if (m_fsAnalysisCache.isEnabled()) {
-        m_fsAnalysisCache.saveTrackAnalyses(
-                track.getLocation(),
-                track.getWaveform(),
-                track.getWaveformSummary());
         // The blobs bindTrackLibraryValues() above left empty land on the
-        // stick instead — same reason as the insert path.
-        m_fsAnalysisCache.saveTrackBeats(track.getLocation(), track.getBeats());
-        m_fsAnalysisCache.saveTrackKeys(track.getLocation(), track.getKeys());
+        // stick instead — same reason as the insert path — and are queued
+        // rather than written, so a slow stick cannot hold the GUI thread (or
+        // the home database transaction around this) for as long as it takes.
+        FsAnalysisWriter::Save save;
+        save.hasAnalyses = true;
+        save.waveform = track.getWaveform();
+        save.waveformSummary = track.getWaveformSummary();
+        save.hasBeats = true;
+        save.beats = track.getBeats();
+        save.hasKeys = true;
+        save.keys = track.getKeys();
+        m_pFsAnalysisWriter->save(track.getLocation(), save);
     } else if (m_fsAnalysisCache.isHomeCacheEnabled()) {
         m_analysisDao.saveTrackAnalyses(
                 trackId,

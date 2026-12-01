@@ -1,10 +1,12 @@
 #pragma once
 
 #include <QHash>
+#include <functional>
 
 #include "util/duration.h"
 
 class ControlObject;
+class ConfigKey;
 
 class SoftTakeover {
   public:
@@ -50,6 +52,10 @@ class SoftTakeoverCtrl {
     bool ignore(ControlObject* control, double newMidiParameter);
     // Ignore the next supplied parameter
     void ignoreNext(ControlObject* control);
+    // Ignore the next supplied parameter of every soft-takeover control whose
+    // key matches. Bite DJ: a deck-layer switch hands the controller's faders
+    // to other decks, whose values have nothing to do with where they sit.
+    void ignoreNextIf(const std::function<bool(const ConfigKey&)>& predicate);
 
   private:
     QHash<ControlObject*, SoftTakeover*> m_softTakeoverHash;

@@ -50,6 +50,23 @@ class WaveformWidgetRenderer {
         return m_pos[::WaveformRendererAbstract::Play] != m_pos[::WaveformRendererAbstract::Slip];
     }
 
+    /// Bite DJ: whether positions this frame are exact (sub-pixel) rather
+    /// than snapped to whole pixels. True while the position moves, on
+    /// renderers that opted in with setSubPixelScrolling(). Renderers that
+    /// draw something crisp (a 1px line, a label) round it to the pixel grid
+    /// only while this is false, so a paused deck stays sharp and a playing
+    /// one glides instead of stepping a whole pixel at a time.
+    bool isScrolling(::WaveformRendererAbstract::PositionSource type =
+                             ::WaveformRendererAbstract::Play) const {
+        return m_scrolling[type];
+    }
+
+    /// Opt in to sub-pixel scrolling. Only for renderer stacks whose every
+    /// layer copes with fractional positions (the allshader ones).
+    void setSubPixelScrolling(bool enabled) {
+        m_subPixelScrolling = enabled;
+    }
+
     ConstWaveformPointer getWaveform() const;
 
     /// Get cue mark at a point on the waveform widget.
@@ -255,4 +272,8 @@ private:
     bool m_passthroughEnabled;
     double m_pos[2];
     double m_truePosSample[2];
+    // Bite DJ: sub-pixel scrolling, see isScrolling().
+    bool m_subPixelScrolling;
+    bool m_scrolling[2];
+    double m_lastTruePos[2];
 };

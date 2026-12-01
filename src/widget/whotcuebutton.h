@@ -3,6 +3,7 @@
 #include <QRect>
 #include <QString>
 
+#include "track/track_decl.h"
 #include "util/parented_ptr.h"
 #include "widget/wcuemenupopup.h"
 #include "widget/wpushbutton.h"
@@ -31,10 +32,13 @@ class WHotcueButton : public WPushButton {
     void mouseReleaseEvent(QMouseEvent* e) override;
     bool event(QEvent* e) override;
     void restyleAndRepaint() override;
+    void paintText(QPainter* pPainter, int idx, const QString& text) override;
 
   private slots:
     void slotColorChanged(double color);
     void slotTypeChanged(double type);
+    void slotTrackChanged(const QString& group, TrackPointer pNewTrack, TrackPointer pOldTrack);
+    void updateCueLabel();
 
   private:
     ConfigKey createConfigKey(const QString& name);
@@ -73,4 +77,11 @@ class WHotcueButton : public WPushButton {
     bool m_bClearBadge;
     bool m_bClearBadgePressed;
     QString m_type;
+    /// The cue's own label (a rekordbox comment, say), shown in place of the
+    /// skin's slot name while the slot holds a cue. No CO carries a string,
+    /// so it is read off the deck's track and refreshed on cuesUpdated.
+    QString m_cueLabel;
+    /// The track whose cuesUpdated we are connected to. Weak: a pad must not
+    /// keep an ejected track (and its file on a USB stick) alive.
+    TrackWeakPointer m_pConnectedTrack;
 };

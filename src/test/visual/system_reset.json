@@ -1,0 +1,142 @@
+{
+  "description": "Settings -> System -> Reset ([System],factory_reset_arm / factory_reset / factory_reset_enabled), on the panel's 800x480 and at the 480x420 design floor with three drives plugged in, the most the list has to fit. The footer carries the version label and RESET; arming it (what a tap on RESET writes: the runner's click step only reaches QAbstractButtons, and skin PushButtons are WPushButtons) turns the footer into RESET ALL? with CONFIRM and CANCEL, and disarming puts the version back. With a deck playing, RESET is greyed, and a question that was up is taken down. Confirm is not tapped: it exits the application. The version label (it carries the git describe) is masked, and so are the playing deck strip and waveform.",
+  "size": [
+    800,
+    480
+  ],
+  "drives": {
+    "ALPHA": {
+      "reference.flac": "media/reference.flac"
+    },
+    "BRAVO": {
+      "same.flac": "media/same.flac"
+    },
+    "CHARLIE": {
+      "far.flac": "media/far.flac"
+    }
+  },
+  "steps": [
+    {
+      "set": "[SettingsTab],system",
+      "value": 1
+    },
+    {
+      "set": "[Tab],settings",
+      "value": 1
+    },
+    {
+      "waitFor": "[System],usb_count",
+      "value": 3
+    },
+    {
+      "wait": 500
+    },
+    {
+      "snapshot": "system_reset_idle",
+      "masks": [
+        [
+          140,
+          352,
+          420,
+          40
+        ]
+      ]
+    },
+    {
+      "set": "[System],factory_reset_arm",
+      "value": 1
+    },
+    {
+      "waitFor": "[System],factory_reset_arm",
+      "value": 1
+    },
+    {
+      "wait": 300
+    },
+    {
+      "snapshot": "system_reset_armed"
+    },
+    {
+      "set": "[System],factory_reset_arm",
+      "value": 0
+    },
+    {
+      "waitFor": "[System],factory_reset_arm",
+      "value": 0
+    },
+    {
+      "resize": [
+        480,
+        420
+      ]
+    },
+    {
+      "wait": 500
+    },
+    {
+      "snapshot": "system_reset_floor_idle",
+      "masks": [
+        [
+          0,
+          292,
+          365,
+          40
+        ]
+      ]
+    },
+    {
+      "set": "[System],factory_reset_arm",
+      "value": 1
+    },
+    {
+      "waitFor": "[System],factory_reset_arm",
+      "value": 1
+    },
+    {
+      "wait": 300
+    },
+    {
+      "snapshot": "system_reset_floor_armed"
+    },
+    {
+      "load": "/media/ALPHA/reference.flac",
+      "group": "[Channel1]"
+    },
+    {
+      "waitFor": "[Channel1],track_loaded",
+      "value": 1
+    },
+    {
+      "set": "[Channel1],play",
+      "value": 1
+    },
+    {
+      "waitFor": "[System],factory_reset_enabled",
+      "value": 0
+    },
+    {
+      "waitFor": "[System],factory_reset_arm",
+      "value": 0
+    },
+    {
+      "wait": 300
+    },
+    {
+      "snapshot": "system_reset_floor_playing",
+      "masks": [
+        [
+          0,
+          292,
+          365,
+          40
+        ],
+        [
+          0,
+          340,
+          480,
+          80
+        ]
+      ]
+    }
+  ]
+}

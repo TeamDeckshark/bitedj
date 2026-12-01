@@ -27,7 +27,8 @@ constexpr int kRtPrioAudioEngine = 70;
 constexpr int kRtPrioEngineWorkerScheduler = 62;
 constexpr int kRtPrioTrackReader = 60;
 constexpr int kRtPrioControllerInput = 50;
-constexpr int kRtPrioMainThread = 49;
+constexpr int kRtPrioVSync = 49;
+constexpr int kRtPrioMainThread = 47;
 
 /// Best-effort promotion of the calling thread to the real-time SCHED_FIFO
 /// policy on Linux. QThread priorities are ignored by the default Linux

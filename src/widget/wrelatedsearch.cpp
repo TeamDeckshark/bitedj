@@ -9,6 +9,7 @@
 
 #include "control/controlproxy.h"
 #include "library/library.h"
+#include "mixer/decklayer.h"
 #include "mixer/playermanager.h"
 #include "moc_wrelatedsearch.cpp"
 #include "skin/legacy/skincontext.h"
@@ -19,8 +20,10 @@ const char* kChipObjectName = "RelatedSearchChip";
 const char* kSourceObjectName = "RelatedSearchSource";
 const char* kPlaceholderObjectName = "RelatedSearchPlaceholder";
 const char* kSelectedProperty = "selected";
-// The decks the chips can follow instead of the selected track.
-constexpr int kNumSourceDecks = 2;
+// The decks the chips can follow instead of the selected track. D3 and D4
+// only show while four decks are on ([BiteDJ],four_decks, see DeckLayer).
+constexpr int kNumSourceDecks = 4;
+constexpr int kNumAlwaysShownDecks = 2;
 
 
 // Repolishes a widget so a property change picked up by the stylesheet
@@ -40,6 +43,7 @@ WRelatedSearch::WRelatedSearch(QWidget* parent, Library* pLibrary)
           m_pLibrary(pLibrary),
           m_pLayout(new QHBoxLayout(this)),
           m_pPlaceholder(nullptr),
+          m_pFourDecks(nullptr),
           m_source(kSourceSelection),
           m_available(true),
           m_seeded(false),
@@ -80,6 +84,16 @@ WRelatedSearch::WRelatedSearch(QWidget* parent, Library* pLibrary)
         m_pLayout->addWidget(pSource);
         m_sourceChips.append(pSource);
     }
+    m_pFourDecks = new ControlProxy(
+            DeckLayer::kFourDecksKey, this, ControlFlag::NoAssertIfMissing);
+    m_pFourDecks->connectValueChanged(this, [this](double) {
+        if (m_source != kSourceSelection && !isDeckOffered(m_source)) {
+            // Back to two decks while the chips followed deck 3 or 4.
+            setSource(kSourceSelection);
+            return;
+        }
+        updateSourceChips();
+    });
     updateSourceChips();
 
     if (pLibrary) {
@@ -135,8 +149,13 @@ void WRelatedSearch::onDeckChanged() {
     showSearches();
 }
 
+bool WRelatedSearch::isDeckOffered(int deck) const {
+    return deck >= 0 && deck < m_decks.size() &&
+            (deck < kNumAlwaysShownDecks || (m_pFourDecks && m_pFourDecks->toBool()));
+}
+
 bool WRelatedSearch::isDeckLoaded(int deck) const {
-    return deck >= 0 && deck < m_decks.size() && m_decks.at(deck).pLoaded->toBool();
+    return isDeckOffered(deck) && m_decks.at(deck).pLoaded->toBool();
 }
 
 QList<mixxx::library::RelatedTrackSearch> WRelatedSearch::deckSearches(int deck) const {
@@ -181,6 +200,7 @@ void WRelatedSearch::showSearches() {
 void WRelatedSearch::updateSourceChips() {
     for (int deck = 0; deck < m_sourceChips.size(); ++deck) {
         QPushButton* pSource = m_sourceChips.at(deck);
+        pSource->setVisible(isDeckOffered(deck));
         const bool enabled = isDeckLoaded(deck);
         const bool selected = m_source == deck;
         const QVariant current = pSource->property(kSelectedProperty);
@@ -385,7 +405,7 @@ int WRelatedSearch::chipIndexAt(const QPoint& globalPos) const {
 int WRelatedSearch::sourceIndexAt(const QPoint& globalPos) const {
     for (int deck = 0; deck < m_sourceChips.size(); ++deck) {
         const QPushButton* pSource = m_sourceChips.at(deck);
-        if (pSource->isEnabled() &&
+        if (pSource->isVisible() && pSource->isEnabled() &&
                 pSource->rect().contains(pSource->mapFromGlobal(globalPos))) {
             return deck;
         }

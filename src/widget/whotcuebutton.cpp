@@ -1,8 +1,10 @@
 #include "widget/whotcuebutton.h"
 
+#include <QFontInfo>
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
+#include <QTextLayout>
 #include <algorithm>
 
 #include "mixer/playerinfo.h"
@@ -12,6 +14,12 @@
 
 namespace {
 constexpr int kDefaultDimBrightThreshold = 127;
+
+// An annotation is drawn as large as the pad's own font when it fits, and
+// shrinks towards this (unscaled skin pixels) before it is cut short.
+constexpr int kMinAnnotationPixelSize = 11;
+constexpr int kAnnotationPadding = 4;
+constexpr int kMaxAnnotationLines = 2;
 
 // Clear badge geometry, in unscaled skin pixels.
 constexpr int kClearBadgeSize = 16;
@@ -120,6 +128,14 @@ void WHotcueButton::setup(const QDomNode& node, const SkinContext& context) {
             ControlParameterWidgetConnection::EMIT_NEVER);
     addConnection(pDisplayConnection);
     setDisplayConnection(pDisplayConnection);
+
+    // The cue's own label replaces the slot name, and only a track carries
+    // it: follow whatever the deck loads.
+    connect(&PlayerInfo::instance(),
+            &PlayerInfo::trackChanged,
+            this,
+            &WHotcueButton::slotTrackChanged);
+    slotTrackChanged(m_group, PlayerInfo::instance().getTrackInfo(m_group), TrackPointer());
 
     QDomNode con = context.selectNode(node, QStringLiteral("Connection"));
     if (!con.isNull()) {
@@ -360,4 +376,118 @@ void WHotcueButton::restyleAndRepaint() {
         m_bCueColorIsDark = false;
     }
     WPushButton::restyleAndRepaint();
+}
+
+void WHotcueButton::slotTrackChanged(
+        const QString& group, TrackPointer pNewTrack, TrackPointer pOldTrack) {
+    Q_UNUSED(pOldTrack);
+    if (group != m_group) {
+        return;
+    }
+    if (TrackPointer pConnected = m_pConnectedTrack.lock()) {
+        disconnect(pConnected.get(), nullptr, this, nullptr);
+    }
+    m_pConnectedTrack = pNewTrack;
+    if (pNewTrack) {
+        // Queued: cues can change on the engine thread, and the label is
+        // only ever read here, on the GUI thread.
+        connect(pNewTrack.get(),
+                &Track::cuesUpdated,
+                this,
+                &WHotcueButton::updateCueLabel,
+                Qt::QueuedConnection);
+    }
+    updateCueLabel();
+}
+
+void WHotcueButton::updateCueLabel() {
+    QString label;
+    if (TrackPointer pTrack = m_pConnectedTrack.lock()) {
+        const QList<CuePointer> cueList = pTrack->getCuePoints();
+        for (const auto& pCue : cueList) {
+            if (pCue->getHotCue() == m_hotcue) {
+                label = pCue->getLabel().simplified();
+                break;
+            }
+        }
+    }
+    if (label != m_cueLabel) {
+        m_cueLabel = label;
+        update();
+    }
+}
+
+void WHotcueButton::paintText(QPainter* pPainter, int idx, const QString& text) {
+    if (m_cueLabel.isEmpty() || !readDisplayValue()) {
+        WPushButton::paintText(pPainter, idx, text);
+        return;
+    }
+
+    // Keep clear of the badge on both sides, so the text stays centred.
+    const int padding = static_cast<int>(kAnnotationPadding * scaleFactor());
+    int inset = padding;
+    if (clearBadgeVisible()) {
+        inset = std::max(inset, width() - clearBadgeRect().left());
+    }
+    const QRect area = rect().adjusted(inset, padding, -inset, -padding);
+    if (area.width() <= 0 || area.height() <= 0) {
+        return;
+    }
+
+    QFont annotationFont = font();
+    int pixelSize = annotationFont.pixelSize();
+    if (pixelSize <= 0) {
+        pixelSize = QFontInfo(annotationFont).pixelSize();
+    }
+    const int minPixelSize = std::min(pixelSize,
+            static_cast<int>(kMinAnnotationPixelSize * scaleFactor()));
+
+    // Largest size at which the annotation wraps into the lines the pad has
+    // room for without a word running past the edge; at the smallest size,
+    // whatever is left over goes on the last line, elided.
+    QStringList lines;
+    for (;; --pixelSize) {
+        annotationFont.setPixelSize(pixelSize);
+        const QFontMetrics metrics(annotationFont);
+        const int maxLines = std::clamp(
+                area.height() / std::max(1, metrics.lineSpacing()),
+                1,
+                kMaxAnnotationLines);
+
+        QTextLayout layout(m_cueLabel, annotationFont);
+        QTextOption option;
+        option.setWrapMode(QTextOption::WordWrap);
+        layout.setTextOption(option);
+        layout.beginLayout();
+        lines.clear();
+        bool fits = true;
+        for (QTextLine line = layout.createLine(); line.isValid();
+                line = layout.createLine()) {
+            line.setLineWidth(area.width());
+            if (line.naturalTextWidth() > area.width()) {
+                fits = false;
+            }
+            if (lines.size() == maxLines - 1) {
+                // The last line gets the rest of the text.
+                const QString rest = m_cueLabel.mid(line.textStart()).trimmed();
+                if (metrics.horizontalAdvance(rest) > area.width()) {
+                    fits = false;
+                }
+                lines.append(rest);
+                break;
+            }
+            lines.append(m_cueLabel.mid(line.textStart(), line.textLength()).trimmed());
+        }
+        layout.endLayout();
+
+        if (fits || pixelSize <= minPixelSize) {
+            for (QString& line : lines) {
+                line = metrics.elidedText(line, Qt::ElideRight, area.width());
+            }
+            break;
+        }
+    }
+
+    pPainter->setFont(annotationFont);
+    pPainter->drawText(area, Qt::AlignCenter, lines.join(QChar('\n')));
 }

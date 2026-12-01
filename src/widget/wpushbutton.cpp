@@ -416,6 +416,19 @@ void WPushButton::paintEvent(QPaintEvent* e) {
     paintOnDevice(nullptr, readDisplayValue());
 }
 
+void WPushButton::paintText(QPainter* pPainter, int idx, const QString& text) {
+    if (text.isEmpty()) {
+        return;
+    }
+    QFontMetrics metrics(font());
+    // ToDo(ronso0) Consider css padding for buttons with border images
+    // * read QWidget::style()->property("padding-left");
+    // * adjust width()
+    // * transform rect()
+    QString elidedText = metrics.elidedText(text, m_elideMode, width());
+    pPainter->drawText(rect(), m_align.at(idx), elidedText);
+}
+
 void WPushButton::paintOnDevice(QPaintDevice* pd, int idx) {
     QStyleOption option;
     option.initFrom(this);
@@ -452,18 +465,7 @@ void WPushButton::paintOnDevice(QPaintDevice* pd, int idx) {
         pPixmap->draw(rect(), p.get());
     }
 
-    QString text = m_text.at(idx);
-    if (!text.isEmpty()) {
-        QFontMetrics metrics(font());
-        // ToDo(ronso0) Consider css padding for buttons with border images
-        // * read QWidget::style()->property("padding-left");
-        // * adjust width()
-        // * transform rect()
-//        int textWidth = width() - lPad - rPad;
-//        QRect textRect = rect().adjust(x1, y1, x2, y2);
-        QString elidedText = metrics.elidedText(text, m_elideMode, width());
-        p->drawText(rect(), m_align.at(idx), elidedText);
-    }
+    paintText(p.get(), idx, m_text.at(idx));
 
     if (pd == nullptr && m_pLongPressLatching) {
         m_pLongPressLatching->paint(p.get());

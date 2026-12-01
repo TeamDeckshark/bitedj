@@ -152,13 +152,24 @@ class WaveformMark {
 
     QImage generateImage(float devicePixelRatio);
 
-    /// The name a hotcue mark is labelled with, ahead of the cue's own label.
+    /// The name a hotcue mark is labelled with when its cue has no label.
     /// Skins set it via <Text> on a mark that declares a <Hotcue> index; when
     /// left empty the hotcue number is used, as in stock Mixxx.
     QString hotcueLabelPrefix() const {
         return m_hotcuePrefix.isEmpty()
                 ? QString::number(getHotCue() + 1)
                 : m_hotcuePrefix;
+    }
+
+    /// What the mark is labelled with on screen. An annotated cue (a
+    /// rekordbox comment, or any label the DJ gave it) shows that text in
+    /// place of the slot name; an unannotated hotcue shows the slot name.
+    QString displayText() const {
+        if (getHotCue() == Cue::kNoHotCue) {
+            return m_text;
+        }
+        const QString annotation = m_text.trimmed();
+        return annotation.isEmpty() ? hotcueLabelPrefix() : annotation;
     }
 
     QColor m_textColor;

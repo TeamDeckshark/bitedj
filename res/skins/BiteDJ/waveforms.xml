@@ -1,15 +1,49 @@
+<!--
+  The scrolling waveforms, one row per deck. Decks 3 and 4 only while four
+  decks are on ([BiteDJ],four_decks); hidden, their rows drop out of the
+  layout and WaveformWidgetFactory skips them (shouldRenderWaveform), so two
+  decks cost exactly what they always did. Each pair is its own group so the
+  four rows split the column evenly - three siblings would have given decks 3
+  and 4 a third between them.
+
+  With four rows, each row's info column keeps only its header and key (see
+  waveform.xml), and the header of the two decks the controller drives is
+  marked ([BiteDJ],controller_deckN).
+-->
 <Template>
   <WidgetGroup>
     <ObjectName>Waveforms</ObjectName>
     <Layout>vertical</Layout>
     <Size>0me,0me</Size>
     <Children>
-      <Template src="skin:waveform.xml">
-        <SetVariable name="channel">1</SetVariable>
-      </Template>
-      <Template src="skin:waveform.xml">
-        <SetVariable name="channel">2</SetVariable>
-      </Template>
+      <WidgetGroup>
+        <Layout>vertical</Layout>
+        <SizePolicy>me,me</SizePolicy>
+        <Children>
+          <Template src="skin:waveform.xml">
+            <SetVariable name="channel">1</SetVariable>
+          </Template>
+          <Template src="skin:waveform.xml">
+            <SetVariable name="channel">2</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+      <WidgetGroup>
+        <Layout>vertical</Layout>
+        <SizePolicy>me,me</SizePolicy>
+        <Children>
+          <Template src="skin:waveform.xml">
+            <SetVariable name="channel">3</SetVariable>
+          </Template>
+          <Template src="skin:waveform.xml">
+            <SetVariable name="channel">4</SetVariable>
+          </Template>
+        </Children>
+        <Connection>
+          <ConfigKey>[BiteDJ],four_decks</ConfigKey>
+          <BindProperty>visible</BindProperty>
+        </Connection>
+      </WidgetGroup>
     </Children>
   </WidgetGroup>
 </Template>

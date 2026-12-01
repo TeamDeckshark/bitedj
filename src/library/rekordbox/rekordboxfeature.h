@@ -26,6 +26,7 @@
 
 #include <QFuture>
 #include <QFutureWatcher>
+#include <QPersistentModelIndex>
 #include <QSet>
 #include <QStringListModel>
 #include <QTimer>
@@ -97,6 +98,9 @@ class RekordboxFeature : public BaseExternalLibraryFeature {
     void refreshLibraryModels();
     void onRekordboxDevicesFound();
     void onTracksFound();
+    // Bite DJ: puts the loading spinner on the device row being parsed in the
+    // foreground (an invalid index clears it).
+    void markForegroundParse(const QModelIndex& index);
     // Bite DJ: connected to Library::mountEjected. Removes the sidebar device
     // whose mountpoint matches `mountPoint` (and clears its temp DB tables) the
     // instant the drive is unmounted, so a dead volume can't be tapped in the
@@ -154,6 +158,9 @@ class RekordboxFeature : public BaseExternalLibraryFeature {
     QFuture<QList<TreeItem*>> m_devicesFuture;
     QFutureWatcher<QString> m_tracksFutureWatcher;
     QFuture<QString> m_tracksFuture;
+    // Bite DJ: the device row whose foreground parse is running, which shows
+    // the loading spinner until onTracksFound().
+    QPersistentModelIndex m_foregroundParseIndex;
     QString m_title;
 
     // Background polling: surfaces newly-inserted USB drives and parses their

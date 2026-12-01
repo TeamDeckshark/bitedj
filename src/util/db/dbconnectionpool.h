@@ -53,7 +53,7 @@ class DbConnectionPool final {
         return m_threadLocalConnections.localData();
     }
 
-    const DbConnection m_prototypeConnection;
+    DbConnection m_prototypeConnection;
 
     QAtomicInt m_connectionCounter;
 

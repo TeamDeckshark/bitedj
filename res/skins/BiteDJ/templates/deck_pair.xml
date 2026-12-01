@@ -1,0 +1,39 @@
+<!--
+  The two deck strips under a page: the deck the controller's left side
+  drives ([BiteDJ],deck_left, 1-4) on the left and the right side's
+  ([BiteDJ],deck_right) on the right, each moved by its end of the top bar
+  (see DeckLayer). The strips are readouts of the decks the DJ's hands are
+  on, so they follow the controller rather than showing all four, which
+  would not fit two to a row at a readable size.
+
+  One strip per deck, 1-4 in that order; DeckSideOrder moves the two the
+  sides drive to the front (left side's first), shows them and hides the
+  other two. A strip stays bound to its own deck; only its place in the row
+  changes. With two decks the sides are always 1 | 2, so this is exactly
+  the old pair. The strips must not carry visible connections of their own.
+
+  Variables:
+    height: the group's vertical size, e.g. 80max
+-->
+<Template>
+  <WidgetGroup>
+    <ObjectName>Decks</ObjectName>
+    <Layout>horizontal</Layout>
+    <Size>0me,<Variable name="height"/></Size>
+    <DeckSideOrder>true</DeckSideOrder>
+    <Children>
+      <Template src="skin:deck.xml">
+        <SetVariable name="channel">1</SetVariable>
+      </Template>
+      <Template src="skin:deck.xml">
+        <SetVariable name="channel">2</SetVariable>
+      </Template>
+      <Template src="skin:deck.xml">
+        <SetVariable name="channel">3</SetVariable>
+      </Template>
+      <Template src="skin:deck.xml">
+        <SetVariable name="channel">4</SetVariable>
+      </Template>
+    </Children>
+  </WidgetGroup>
+</Template>

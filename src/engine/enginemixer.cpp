@@ -177,8 +177,9 @@ EngineMixer::EngineMixer(UserSettingsPointer pConfig,
     m_pAudioLatencyOverload->addAlias(
             ConfigKey(kLegacyGroup, QStringLiteral("audio_latency_overload")));
 
-    // The last-used bpm value is saved in the destructor of EngineSync.
-    ControlObject::set(kInternalClockBpmKey, pConfig->getValue(kInternalClockBpmKey, 124.0));
+    // Bite DJ: the internal clock starts at the same bpm every boot rather
+    // than at whatever the last leader played (see isSessionOnlyConfigKey).
+    ControlObject::set(kInternalClockBpmKey, 124.0);
 
     // Legacy: the main "gain" control used to be named "volume" in Mixxx
     // 1.11.0 and earlier. See issue #7413.

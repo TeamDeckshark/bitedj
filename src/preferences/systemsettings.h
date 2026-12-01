@@ -179,6 +179,7 @@ class SystemSettings : public QObject {
   private slots:
     void onRefreshRequested(double value);
     void onShutdownRequested(double value);
+    void onFactoryResetRequested(double value);
     void onVinylModeChanged(double value);
     void onVinylBrakeChanged(double value);
     void onHotcueActivatePlaysChanged(double value);
@@ -194,6 +195,9 @@ class SystemSettings : public QObject {
     // mount state, writing only the ones that actually changed. Cheap enough to
     // call from any of the many things that can change the answer.
     void updateDrivePlaying();
+    // Recomputes [System],factory_reset_enabled: 1 only while nothing is
+    // playing and nothing is being recorded. Writes only on a real change.
+    void updateFactoryResetEnabled();
     void onDebugExportFinished(int exitCode, QProcess::ExitStatus exitStatus);
 
   private:
@@ -325,6 +329,15 @@ class SystemSettings : public QObject {
     std::unique_ptr<ControlObject> m_pCoUsbRefresh;
     std::unique_ptr<ControlObject> m_pCoShutdownArm;
     std::unique_ptr<ControlObject> m_pCoShutdown;
+    // Settings -> System -> Reset. Same arm/confirm pair as shutdown above,
+    // plus a read-only gate the skin binds both buttons' `enabled` to. See
+    // onFactoryResetRequested for what a confirm does.
+    std::unique_ptr<ControlObject> m_pCoFactoryResetArm;
+    std::unique_ptr<ControlObject> m_pCoFactoryReset;
+    std::unique_ptr<ControlObject> m_pCoFactoryResetEnabled;
+    // Set once a reset has been requested and Mixxx is on its way out, so a
+    // second tap during the shutdown can't re-enter.
+    bool m_factoryResetRequested = false;
     // [BiteDJ],vinyl_mode — 1 = Vinyl, 0 = CDJ jog behaviour. Persisted to
     // config; read by the controller mapping to toggle jog-touch scratching.
     std::unique_ptr<ControlObject> m_pCoVinylMode;

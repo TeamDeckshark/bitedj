@@ -1,0 +1,61 @@
+<!--
+  One end of the top bar: the deck one side of the controller drives
+  ([BiteDJ],deck_left or deck_right, 1-4, see DeckLayer). It reads the deck
+  the controller's jog wheel, pads and channel strip on that side are on
+  right now. A tap ([BiteDJ],deck_<key>_next) moves the side on to the next
+  deck the other side is not on, so each side always has exactly one deck
+  and the two never share one.
+
+  With two decks the sides are pinned to 1 and 2: the button stays as a
+  readout but is disabled (a disabled WWidget never synthesizes touch ->
+  mouse, so the tap is swallowed outright).
+
+  The press and the display are separate connections: the tap only ever
+  writes the _next push, and the label only ever reads the deck.
+
+  Variables:
+    side: Left or Right (ObjectName)
+    key:  left or right ([BiteDJ],deck_<key>)
+-->
+<Template>
+  <PushButton>
+    <ObjectName>DeckSide_<Variable name="side"/></ObjectName>
+    <Size>56f,12me</Size>
+    <NumberStates>5</NumberStates>
+    <State>
+      <Number>0</Number>
+      <Text></Text>
+    </State>
+    <State>
+      <Number>1</Number>
+      <Text>1</Text>
+    </State>
+    <State>
+      <Number>2</Number>
+      <Text>2</Text>
+    </State>
+    <State>
+      <Number>3</Number>
+      <Text>3</Text>
+    </State>
+    <State>
+      <Number>4</Number>
+      <Text>4</Text>
+    </State>
+    <LeftClickIsPushButton>true</LeftClickIsPushButton>
+    <Connection>
+      <ConfigKey>[BiteDJ],deck_<Variable name="key"/>_next</ConfigKey>
+      <ConnectValueToWidget>false</ConnectValueToWidget>
+      <EmitOnDownPress>true</EmitOnDownPress>
+      <ButtonState>LeftButton</ButtonState>
+    </Connection>
+    <Connection>
+      <ConfigKey>[BiteDJ],deck_<Variable name="key"/></ConfigKey>
+      <ConnectValueFromWidget>false</ConnectValueFromWidget>
+    </Connection>
+    <Connection>
+      <ConfigKey>[BiteDJ],four_decks</ConfigKey>
+      <BindProperty>enabled</BindProperty>
+    </Connection>
+  </PushButton>
+</Template>

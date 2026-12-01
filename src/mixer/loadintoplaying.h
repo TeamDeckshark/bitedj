@@ -18,4 +18,4 @@ enum class LoadIntoPlaying {
 
 inline const ConfigKey kLoadIntoPlayingConfigKey =
         ConfigKey(QStringLiteral("[BiteDJ]"), QStringLiteral("load_into_playing"));
-constexpr LoadIntoPlaying kLoadIntoPlayingDefault = LoadIntoPlaying::Allow;
+constexpr LoadIntoPlaying kLoadIntoPlayingDefault = LoadIntoPlaying::Warn;

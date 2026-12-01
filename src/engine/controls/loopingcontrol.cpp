@@ -1,5 +1,9 @@
 #include "engine/controls/loopingcontrol.h"
 
+#include <cmath>
+
+#include "engine/controls/beatpadcontrol.h"
+
 #include <QtDebug>
 
 #include "control/controlobject.h"
@@ -134,8 +138,9 @@ LoopingControl::LoopingControl(const QString& group,
             this,
             [this](double value) { slotBeatLoop(value); },
             Qt::DirectConnection);
+    // Bite DJ: not persisted (see isSessionOnlyConfigKey).
     m_pCOLoopAnchor = new ControlPushButton(ConfigKey(group, "loop_anchor"),
-            true,
+            false,
             static_cast<double>(LoopAnchorPoint::Start));
     m_pCOLoopAnchor->setButtonMode(ControlPushButton::TOGGLE);
 
@@ -250,6 +255,156 @@ LoopingControl::LoopingControl(const QString& group,
             &ControlObject::valueChanged,
             this,
             &LoopingControl::repeatToggled);
+
+    if (mixxx::beatpad::hasPads(group)) {
+        createBeatPads(group);
+    }
+}
+
+void LoopingControl::createBeatPads(const QString& group) {
+    using namespace mixxx;
+    for (int pad = 1; pad <= beatpad::kPadCount; ++pad) {
+        LoopPad loopPad;
+        loopPad.pSize = std::make_unique<BeatPadSizeControl>(
+                group, beatpad::Kind::Loop, pad, getConfig());
+        loopPad.pLoop = std::make_unique<BeatLoopingControl>(group,
+                QStringLiteral("pad%1").arg(pad),
+                loopPad.pSize->size());
+        BeatLoopingControl* pLoop = loopPad.pLoop.get();
+        connect(pLoop,
+                &BeatLoopingControl::activateBeatLoop,
+                this,
+                &LoopingControl::slotBeatLoopActivate,
+                Qt::DirectConnection);
+        connect(pLoop,
+                &BeatLoopingControl::activateBeatLoopRoll,
+                this,
+                &LoopingControl::slotBeatLoopActivateRoll,
+                Qt::DirectConnection);
+        connect(pLoop,
+                &BeatLoopingControl::deactivateBeatLoop,
+                this,
+                &LoopingControl::slotBeatLoopDeactivate,
+                Qt::DirectConnection);
+        connect(pLoop,
+                &BeatLoopingControl::deactivateBeatLoopRoll,
+                this,
+                &LoopingControl::slotBeatLoopDeactivateRoll,
+                Qt::DirectConnection);
+        connect(loopPad.pSize.get(),
+                &BeatPadSizeControl::sizeChanged,
+                this,
+                [this, pLoop](double size) {
+                    pLoop->setSize(size);
+                    updateLoopPadIndicators();
+                    updatePadsCustomized();
+                },
+                Qt::DirectConnection);
+        m_loopPads.push_back(std::move(loopPad));
+
+        auto pJumpPad = std::make_unique<BeatJumpPadControl>(group, pad, getConfig());
+        connect(pJumpPad.get(),
+                &BeatJumpPadControl::beatJump,
+                this,
+                [this](double beats) {
+                    // What the mappings' own beatjumpPadPressed did: the jump
+                    // size follows the last pad, so beatjump_forward/backward
+                    // repeat it.
+                    m_pCOBeatJumpSize->set(std::fabs(beats));
+                    slotBeatJump(beats);
+                },
+                Qt::DirectConnection);
+        connect(pJumpPad->sizeControl(),
+                &BeatPadSizeControl::sizeChanged,
+                this,
+                &LoopingControl::updatePadsCustomized,
+                Qt::DirectConnection);
+        m_jumpPads.push_back(std::move(pJumpPad));
+    }
+
+    m_pLoopPadsReset = std::make_unique<ControlPushButton>(
+            ConfigKey(group, QStringLiteral("beatloop_pads_reset")));
+    connect(m_pLoopPadsReset.get(),
+            &ControlObject::valueChanged,
+            this,
+            &LoopingControl::slotResetLoopPads,
+            Qt::DirectConnection);
+    m_pJumpPadsReset = std::make_unique<ControlPushButton>(
+            ConfigKey(group, QStringLiteral("beatjump_pads_reset")));
+    connect(m_pJumpPadsReset.get(),
+            &ControlObject::valueChanged,
+            this,
+            &LoopingControl::slotResetJumpPads,
+            Qt::DirectConnection);
+
+    m_pLoopPadsCustomized = std::make_unique<ControlObject>(
+            ConfigKey(group, QStringLiteral("beatloop_pads_customized")));
+    m_pLoopPadsCustomized->setReadOnly();
+    m_pJumpPadsCustomized = std::make_unique<ControlObject>(
+            ConfigKey(group, QStringLiteral("beatjump_pads_customized")));
+    m_pJumpPadsCustomized->setReadOnly();
+    updatePadsCustomized();
+}
+
+void LoopingControl::updatePadsCustomized() {
+    using namespace mixxx;
+    // Called while the pads are still being built, before the COs exist.
+    if (!m_pLoopPadsCustomized || !m_pJumpPadsCustomized) {
+        return;
+    }
+    bool loopCustomized = false;
+    for (int i = 0; i < static_cast<int>(m_loopPads.size()); ++i) {
+        if (m_loopPads[i].pSize->size() != beatpad::defaultSize(beatpad::Kind::Loop, i + 1)) {
+            loopCustomized = true;
+            break;
+        }
+    }
+    bool jumpCustomized = false;
+    for (int i = 0; i < static_cast<int>(m_jumpPads.size()); ++i) {
+        if (m_jumpPads[i]->sizeControl()->size() !=
+                beatpad::defaultSize(beatpad::Kind::Jump, i + 1)) {
+            jumpCustomized = true;
+            break;
+        }
+    }
+    m_pLoopPadsCustomized->forceSet(loopCustomized ? 1.0 : 0.0);
+    m_pJumpPadsCustomized->forceSet(jumpCustomized ? 1.0 : 0.0);
+}
+
+void LoopingControl::slotResetLoopPads(double pressed) {
+    if (pressed <= 0) {
+        return;
+    }
+    for (const LoopPad& loopPad : m_loopPads) {
+        loopPad.pSize->resetToDefault();
+    }
+}
+
+void LoopingControl::slotResetJumpPads(double pressed) {
+    if (pressed <= 0) {
+        return;
+    }
+    for (const auto& pJumpPad : m_jumpPads) {
+        pJumpPad->sizeControl()->resetToDefault();
+    }
+}
+
+void LoopingControl::updateLoopPadIndicators() {
+    if (m_loopPads.empty()) {
+        return;
+    }
+    const bool beatLoopRunning = m_bLoopingEnabled && m_beatLoopSizeIsActive.load();
+    const double runningSize = m_pCOBeatLoopSize->get();
+    for (const LoopPad& loopPad : m_loopPads) {
+        const double padSize = loopPad.pLoop->getSize();
+        const bool lit = beatLoopRunning &&
+                std::fabs(padSize - runningSize) <= 1e-9 * std::max(padSize, runningSize);
+        if (lit) {
+            loopPad.pLoop->activate();
+        } else {
+            loopPad.pLoop->deactivate();
+        }
+    }
 }
 
 LoopingControl::~LoopingControl() {
@@ -1246,6 +1401,7 @@ void LoopingControl::setLoopingEnabled(bool enabled) {
             pActiveBeatLoop->deactivate();
         }
     }
+    updateLoopPadIndicators();
 
     emit loopEnabledChanged(enabled);
 }
@@ -1407,6 +1563,8 @@ void LoopingControl::clearActiveBeatLoop() {
     if (pOldBeatLoop != nullptr) {
         pOldBeatLoop->deactivate();
     }
+    m_beatLoopSizeIsActive.store(false);
+    updateLoopPadIndicators();
 }
 
 bool LoopingControl::currentLoopMatchesBeatloopSize(const LoopInfo& loopInfo) const {
@@ -1463,12 +1621,18 @@ void LoopingControl::updateBeatLoopingControls() {
             if (pOldBeatLoop != nullptr && pOldBeatLoop != pBeatLoopControl) {
                 pOldBeatLoop->deactivate();
             }
+            m_beatLoopSizeIsActive.store(true);
+            updateLoopPadIndicators();
             return;
         }
     }
     // If the loop did not return from the function yet, dBeatloopSize does
     // not match any of the BeatLoopingControls' sizes.
     clearActiveBeatLoop();
+    // It may still be a pad's: a pad can hold a size (1/3) that no
+    // beatloop_N control exists for.
+    m_beatLoopSizeIsActive.store(true);
+    updateLoopPadIndicators();
 }
 
 mixxx::audio::FramePos LoopingControl::findQuantizedBeatloopStart(
@@ -2037,11 +2201,37 @@ void LoopMoveControl::slotMoveForward(double v) {
 
 BeatLoopingControl::BeatLoopingControl(const QString& group, double size)
         : m_dBeatLoopSize(size),
-          m_bActive(false) {
+          m_dPendingSize(size),
+          m_bActive(false),
+          m_bRollHeld(false) {
+    createControls(group, QStringLiteral("%1").arg(size));
+}
+
+BeatLoopingControl::BeatLoopingControl(
+        const QString& group, const QString& label, double size)
+        : m_dBeatLoopSize(size),
+          m_dPendingSize(size),
+          m_bActive(false),
+          m_bRollHeld(false) {
+    createControls(group, label);
+}
+
+void BeatLoopingControl::setSize(double size) {
+    m_dPendingSize = size;
+    if (!m_bRollHeld) {
+        m_dBeatLoopSize = size;
+    }
+}
+
+void BeatLoopingControl::createControls(const QString& group, const QString& label) {
+    const auto keyFor = [&group, &label](const QString& ctrlName) {
+        return ConfigKey(group, ctrlName.arg(label));
+    };
+
     // This is the original beatloop control which is now deprecated. Its value
     // is the state of the beatloop control (1 for enabled, 0 for disabled).
     m_pLegacy = std::make_unique<ControlPushButton>(
-            keyForControl(group, "beatloop_%1", size));
+            keyFor(QStringLiteral("beatloop_%1")));
     m_pLegacy->setButtonMode(ControlPushButton::TOGGLE);
     connect(m_pLegacy.get(),
             &ControlObject::valueChanged,
@@ -2050,7 +2240,7 @@ BeatLoopingControl::BeatLoopingControl(const QString& group, double size)
             Qt::DirectConnection);
     // A push-button which activates the beatloop.
     m_pActivate = std::make_unique<ControlPushButton>(
-            keyForControl(group, "beatloop_%1_activate", size));
+            keyFor(QStringLiteral("beatloop_%1_activate")));
     connect(
             m_pActivate.get(),
             &ControlObject::valueChanged,
@@ -2061,7 +2251,7 @@ BeatLoopingControl::BeatLoopingControl(const QString& group, double size)
             Qt::DirectConnection);
     // And the same but setting it from the end point instead of starting
     m_pRActivate = std::make_unique<ControlPushButton>(
-            keyForControl(group, "beatloop_r%1_activate", size));
+            keyFor(QStringLiteral("beatloop_r%1_activate")));
     connect(m_pRActivate.get(),
             &ControlObject::valueChanged,
             this,
@@ -2069,7 +2259,7 @@ BeatLoopingControl::BeatLoopingControl(const QString& group, double size)
             Qt::DirectConnection);
     // A push-button which toggles the beatloop as active or inactive.
     m_pToggle = std::make_unique<ControlPushButton>(
-            keyForControl(group, "beatloop_%1_toggle", size));
+            keyFor(QStringLiteral("beatloop_%1_toggle")));
     connect(
             m_pToggle.get(),
             &ControlObject::valueChanged,
@@ -2080,7 +2270,7 @@ BeatLoopingControl::BeatLoopingControl(const QString& group, double size)
             Qt::DirectConnection);
     // And the same but setting it from the end point instead of starting
     m_pRToggle = std::make_unique<ControlPushButton>(
-            keyForControl(group, "beatloop_r%1_toggle", size));
+            keyFor(QStringLiteral("beatloop_r%1_toggle")));
     connect(m_pRToggle.get(),
             &ControlObject::valueChanged,
             this,
@@ -2089,7 +2279,7 @@ BeatLoopingControl::BeatLoopingControl(const QString& group, double size)
 
     // A push-button which activates rolling beatloops
     m_pActivateRoll = std::make_unique<ControlPushButton>(
-            keyForControl(group, "beatlooproll_%1_activate", size));
+            keyFor(QStringLiteral("beatlooproll_%1_activate")));
     connect(
             m_pActivateRoll.get(),
             &ControlObject::valueChanged,
@@ -2100,7 +2290,7 @@ BeatLoopingControl::BeatLoopingControl(const QString& group, double size)
             Qt::DirectConnection);
     // And the same but setting it from the end point instead of starting
     m_pRActivateRoll = std::make_unique<ControlPushButton>(
-            keyForControl(group, "beatlooproll_r%1_activate", size));
+            keyFor(QStringLiteral("beatlooproll_r%1_activate")));
     connect(m_pRActivateRoll.get(),
             &ControlObject::valueChanged,
             this,
@@ -2109,7 +2299,7 @@ BeatLoopingControl::BeatLoopingControl(const QString& group, double size)
 
     // An indicator control which is 1 if the beatloop is enabled and 0 if not.
     m_pEnabled = std::make_unique<ControlObject>(
-            keyForControl(group, "beatloop_%1_enabled", size));
+            keyFor(QStringLiteral("beatloop_%1_enabled")));
     m_pEnabled->setReadOnly();
 }
 
@@ -2149,9 +2339,12 @@ void BeatLoopingControl::slotActivate(double value, LoopingControl::LoopAnchorPo
 void BeatLoopingControl::slotActivateRoll(double v, LoopingControl::LoopAnchorPoint anchor) {
     //qDebug() << "slotActivateRoll" << m_dBeatLoopSize << "v" << v;
     if (v > 0) {
+        m_bRollHeld = true;
         emit activateBeatLoopRoll(this, anchor);
     } else {
         emit deactivateBeatLoopRoll(this);
+        m_bRollHeld = false;
+        m_dBeatLoopSize = m_dPendingSize;
     }
 }
 

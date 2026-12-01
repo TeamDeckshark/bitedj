@@ -178,6 +178,14 @@ class WOverview : public WWidget, public TrackDropTarget {
     int m_dragMarginH;
     int m_dragMarginV;
     int m_iLabelFontSize;
+    /// <SolidMarkLabels>: cue labels sit on an opaque chip of the cue's own
+    /// colour (text in black or white, whichever reads on it) rather than
+    /// on the half-transparent label background, so they stay legible over
+    /// the waveform, beat ticks and a saved loop's range.
+    bool m_bSolidMarkLabels = false;
+
+    /// Height of the part of the widget its ancestors leave on screen.
+    qreal visibleBreadth() const;
 
     // Coefficient value-position linear transposition
     double m_a;

@@ -19,7 +19,8 @@
   Variables:
     channel: deck number.
     hotcue:  hotcue slot, 1-based.
-    label:   what the pad is called (A-H, M1-M10).
+    label:   what the pad is called (A-H, M1-M10). A cue with a label (a
+             rekordbox comment) shows that instead; WHotcueButton paints it.
 -->
 <Template>
   <HotcueButton>

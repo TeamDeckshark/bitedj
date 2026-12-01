@@ -90,6 +90,37 @@ TEST_F(WaveformMarkSetTest, HotcueMarkTextNamesTheSlot) {
     EXPECT_EQ(QStringLiteral("M1"), m_marks.getHotCueMark(16)->hotcueLabelPrefix());
 }
 
+// An annotated cue (a rekordbox comment) is labelled with its annotation in
+// place of the slot name, not after it; without one the slot name stays.
+TEST_F(WaveformMarkSetTest, AnnotationReplacesSlotName) {
+    setupMarks(QStringLiteral(
+            "<Mark><Hotcue>1</Hotcue><Text>A</Text><Color>#ff0000</Color></Mark>"
+            "<Mark><Hotcue>2</Hotcue><Color>#ff0000</Color></Mark>"
+            "<Mark><Control>cue_point</Control><Text>CUE</Text>"
+            "<Color>#ff0000</Color></Mark>"));
+
+    const WaveformMarkPointer pNamed = m_marks.getHotCueMark(0);
+    EXPECT_EQ(QStringLiteral("A"), pNamed->displayText());
+    pNamed->setText(QStringLiteral("DROP"));
+    EXPECT_EQ(QStringLiteral("DROP"), pNamed->displayText());
+    // Whitespace alone is no annotation.
+    pNamed->setText(QStringLiteral("  "));
+    EXPECT_EQ(QStringLiteral("A"), pNamed->displayText());
+
+    const WaveformMarkPointer pNumbered = m_marks.getHotCueMark(1);
+    EXPECT_EQ(QStringLiteral("2"), pNumbered->displayText());
+    pNumbered->setText(QStringLiteral("Vocal loop"));
+    EXPECT_EQ(QStringLiteral("Vocal loop"), pNumbered->displayText());
+
+    // A mark bound to a control rather than a slot shows its own <Text>.
+    m_marks.update();
+    for (auto it = m_marks.cbegin(); it != m_marks.cend(); ++it) {
+        if ((*it)->getHotCue() == Cue::kNoHotCue) {
+            EXPECT_EQ(QStringLiteral("CUE"), (*it)->displayText());
+        }
+    }
+}
+
 // Without <Text> the stock hotcue number is used.
 TEST_F(WaveformMarkSetTest, HotcueMarkWithoutTextFallsBackToNumber) {
     setupMarks(QStringLiteral("<Mark><Hotcue>5</Hotcue><Color>#ff0000</Color></Mark>"));

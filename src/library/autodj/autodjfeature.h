@@ -30,6 +30,13 @@ class AutoDJFeature : public LibraryFeature {
                   PlayerManagerInterface* pPlayerManager);
     virtual ~AutoDJFeature();
 
+    // Bite DJ: not in the sidebar. A DJ works from the playlists on the drives
+    // (Rekordbox, Serato); its queue would live only in the library
+    // database, which is an in-memory index (MixxxDb) gone at the next boot.
+    bool isSidebarVisibleByDefault() const override {
+        return false;
+    }
+
     QVariant title() override;
 
     void clear() override;

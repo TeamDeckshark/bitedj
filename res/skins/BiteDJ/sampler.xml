@@ -139,6 +139,90 @@
                 </Connection>
               </PushButton>
 
+              <!-- Source = Deck 3 (four decks only) -->
+              <PushButton>
+                <ObjectName>SamplerLoad</ObjectName>
+                <NumberStates>1</NumberStates>
+                <State>
+                  <Number>0</Number>
+                  <Text>LOAD</Text>
+                </State>
+                <Connection>
+                  <ConfigKey>[Sampler<Variable name="sampler"/>],CloneFromDeck</ConfigKey>
+                  <ConnectValueToWidget>false</ConnectValueToWidget>
+                  <EmitOnDownPress>true</EmitOnDownPress>
+                  <Transform>
+                    <IsEqual>3</IsEqual>
+                  </Transform>
+                </Connection>
+                <Connection>
+                  <ConfigKey>[Samplers],load_mode</ConfigKey>
+                  <ConnectValueToWidget>false</ConnectValueToWidget>
+                  <EmitOnDownPress>true</EmitOnDownPress>
+                  <Transform>
+                    <IsEqual>0</IsEqual>
+                  </Transform>
+                </Connection>
+                <Connection>
+                  <ConnectValueFromWidget>false</ConnectValueFromWidget>
+                  <ConfigKey>[Sampler<Variable name="sampler"/>],track_loaded</ConfigKey>
+                  <BindProperty>loaded</BindProperty>
+                </Connection>
+                <!-- A slot can only hold a file from the drive selected above,
+                     so LOAD is offered only while the source deck is playing
+                     off that drive (SamplerDrive keeps can_load). Greyed out it
+                     takes no taps at all — a disabled WWidget never synthesizes
+                     touch -> mouse — which is why the explanation is published
+                     when the SOURCE deck is tapped rather than from here. -->
+                <Connection>
+                  <ConnectValueFromWidget>false</ConnectValueFromWidget>
+                  <ConfigKey>[Samplers],can_load</ConfigKey>
+                  <BindProperty>enabled</BindProperty>
+                </Connection>
+              </PushButton>
+
+              <!-- Source = Deck 4 (four decks only) -->
+              <PushButton>
+                <ObjectName>SamplerLoad</ObjectName>
+                <NumberStates>1</NumberStates>
+                <State>
+                  <Number>0</Number>
+                  <Text>LOAD</Text>
+                </State>
+                <Connection>
+                  <ConfigKey>[Sampler<Variable name="sampler"/>],CloneFromDeck</ConfigKey>
+                  <ConnectValueToWidget>false</ConnectValueToWidget>
+                  <EmitOnDownPress>true</EmitOnDownPress>
+                  <Transform>
+                    <IsEqual>4</IsEqual>
+                  </Transform>
+                </Connection>
+                <Connection>
+                  <ConfigKey>[Samplers],load_mode</ConfigKey>
+                  <ConnectValueToWidget>false</ConnectValueToWidget>
+                  <EmitOnDownPress>true</EmitOnDownPress>
+                  <Transform>
+                    <IsEqual>0</IsEqual>
+                  </Transform>
+                </Connection>
+                <Connection>
+                  <ConnectValueFromWidget>false</ConnectValueFromWidget>
+                  <ConfigKey>[Sampler<Variable name="sampler"/>],track_loaded</ConfigKey>
+                  <BindProperty>loaded</BindProperty>
+                </Connection>
+                <!-- A slot can only hold a file from the drive selected above,
+                     so LOAD is offered only while the source deck is playing
+                     off that drive (SamplerDrive keeps can_load). Greyed out it
+                     takes no taps at all — a disabled WWidget never synthesizes
+                     touch -> mouse — which is why the explanation is published
+                     when the SOURCE deck is tapped rather than from here. -->
+                <Connection>
+                  <ConnectValueFromWidget>false</ConnectValueFromWidget>
+                  <ConfigKey>[Samplers],can_load</ConfigKey>
+                  <BindProperty>enabled</BindProperty>
+                </Connection>
+              </PushButton>
+
             </Children>
           </WidgetStack>
 

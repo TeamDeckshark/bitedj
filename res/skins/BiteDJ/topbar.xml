@@ -8,7 +8,17 @@
         <ObjectName>TabControls</ObjectName>
         <Layout>horizontal</Layout>
         <SizePolicy>me,me</SizePolicy>
+        <!-- Decks: 2 | 4 restyles both ends of the bar; repaint all of it,
+             or the bar's background around the buttons is left stale. -->
+        <RepaintOn>[BiteDJ],four_decks</RepaintOn>
         <Children>
+          <!-- The deck the controller's left side drives (1-4, starts on 1).
+               The two ends of the bar mirror the controller's two sides, and
+               sit up here so they are visible on every page. -->
+          <Template src="skin:templates/deck_side_toggle.xml">
+            <SetVariable name="side">Left</SetVariable>
+            <SetVariable name="key">left</SetVariable>
+          </Template>
           <Template src="skin:tab.xml">
             <SetVariable name="tab_name">Play</SetVariable>
             <SetVariable name="config_key">overview</SetVariable>
@@ -28,6 +38,12 @@
           <Template src="skin:tab.xml">
             <SetVariable name="tab_name">Settings</SetVariable>
             <SetVariable name="config_key">settings</SetVariable>
+          </Template>
+          <!-- The deck the controller's right side drives (1-4, starts on 2;
+               see templates/deck_side_toggle.xml). -->
+          <Template src="skin:templates/deck_side_toggle.xml">
+            <SetVariable name="side">Right</SetVariable>
+            <SetVariable name="key">right</SetVariable>
           </Template>
         </Children>
       </WidgetGroup>

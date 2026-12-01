@@ -86,8 +86,12 @@ void allshader::WaveformRenderMarkRange::paintGL() {
                         startSample);
         double endPosition = m_waveformRenderer->transformSamplePositionInRendererWorld(endSample);
 
-        startPosition = std::floor(startPosition);
-        endPosition = std::floor(endPosition);
+        // Bite DJ: unrounded while scrolling, so the range moves with the
+        // sub-pixel waveform instead of a pixel at a time.
+        if (!m_waveformRenderer->isScrolling()) {
+            startPosition = std::floor(startPosition);
+            endPosition = std::floor(endPosition);
+        }
 
         const double span = std::max(endPosition - startPosition, 1.0);
 

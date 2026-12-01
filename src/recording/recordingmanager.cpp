@@ -5,6 +5,7 @@
 #include <QFileInfo>
 #include <QMessageBox>
 #include <QMutex>
+#include <QStorageInfo>
 
 #include "control/controlpushbutton.h"
 #include "engine/enginemixer.h"
@@ -13,9 +14,44 @@
 #include "errordialoghandler.h"
 #include "moc_recordingmanager.cpp"
 #include "notifications/notifications.h"
+#include "preferences/systemsettings.h"
 #include "recording/defs_recording.h"
 
 #define MIN_DISK_FREE 1024 * 1024 * 1024ll // one gibibyte
+
+namespace {
+
+// Bite DJ: recordings only ever go to a USB drive, never to the SD card.
+//
+// The card holds the system and nothing of the DJ's: a WAV take is ~10 MB a
+// minute, which wears the card and fills its small data partition (Mixxx's
+// library and logs stop writing when it is full). Settings -> System's Record
+// button already points [Recording],Directory at a drive for the length of a
+// take, but anything else that starts the recorder -- a controller mapping on
+// [Recording],toggle_recording -- used whatever the directory was otherwise,
+// i.e. the stock /root/Music/Mixxx/Recordings.
+//
+// True when `dir` lives on a mounted removable filesystem. The directory may
+// not exist yet, so the test is made on its nearest existing ancestor, and it
+// is the filesystem's mount root that has to be a drive: a leftover folder
+// under /media after an eject is on the /media tmpfs, not on a drive.
+bool isOnUsbDrive(const QString& dir) {
+    QString existing = QDir::cleanPath(QDir(dir).absolutePath());
+    while (!QFileInfo::exists(existing)) {
+        const QString parent = QFileInfo(existing).path();
+        if (parent == existing) {
+            return false;
+        }
+        existing = parent;
+    }
+    const QStorageInfo storage(existing);
+    if (!storage.isValid() || !storage.isReady()) {
+        return false;
+    }
+    return SystemSettings::isOnRemovableMedia(QDir::cleanPath(storage.rootPath()));
+}
+
+} // namespace
 
 RecordingManager::RecordingManager(UserSettingsPointer pConfig, EngineMixer* pEngine)
         : m_pConfig(pConfig),
@@ -94,6 +130,19 @@ void RecordingManager::slotToggleRecording(double value) {
 }
 
 void RecordingManager::startRecording() {
+    const QString recordingDir = m_pConfig->getValueString(
+            ConfigKey(RECORDING_PREF_KEY, "Directory"));
+    if (!isOnUsbDrive(recordingDir)) {
+        qWarning() << "RecordingManager: refusing to record to" << recordingDir
+                   << "- recordings only go to a USB drive";
+        if (auto* pNotifications = Notifications::tryInstance()) {
+            pNotifications->publish(
+                    tr("Record to a USB drive from Settings > System"),
+                    Notifications::Severity::Warning);
+        }
+        return;
+    }
+
     QString encodingType = m_pConfig->getValueString(
             ConfigKey(RECORDING_PREF_KEY, "Encoding"));
     QString fileExtension = EncoderFactory::getFactory()
@@ -178,7 +227,9 @@ void RecordingManager::setRecordingDir() {
         ConfigKey(RECORDING_PREF_KEY, "Directory")));
     // Note: the default ConfigKey for recordDir is set in DlgPrefRecord::DlgPrefRecord.
 
-    if (!recordDir.exists()) {
+    // Never create the folder anywhere but on a drive: startRecording() will
+    // not record there, so a folder elsewhere would only be litter on the card.
+    if (!recordDir.exists() && isOnUsbDrive(recordDir.absolutePath())) {
         if (recordDir.mkpath(recordDir.absolutePath())) {
             qDebug() << "Created folder" << recordDir.absolutePath() << "for recordings";
         } else {

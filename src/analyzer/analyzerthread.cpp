@@ -18,6 +18,7 @@
 #include "util/db/dbconnectionpooler.h"
 #include "util/logger.h"
 #include "util/rtscheduling.h"
+#include "util/trackpagecache.h"
 
 namespace {
 
@@ -170,6 +171,12 @@ void AnalyzerThread::doRun() {
             emitDoneProgress(kAnalyzerProgressUnknown);
             continue;
         }
+        // Bite DJ: analysis reads the whole file, once. Keep it out of the page
+        // cache while it runs, and drop what is left when this iteration ends,
+        // unless a deck has it loaded (util/trackpagecache.h).
+        const mixxx::TrackPageCacheGuard pageCacheGuard(
+                m_currentTrack->getTrack()->getLocation(),
+                mixxx::TrackPageCache::Hold::Transient);
 
         bool processTrack = false;
         for (auto&& analyzer : m_analyzers) {

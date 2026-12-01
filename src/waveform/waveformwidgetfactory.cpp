@@ -152,6 +152,10 @@ WaveformWidgetFactory::WaveformWidgetFactory()
           m_pGuiTick(nullptr),
           m_pVisualsManager(nullptr),
           m_frameCnt(0),
+          m_pacingStarted(false),
+          m_pacingFrames(0),
+          m_pacingLateFrames(0),
+          m_pacingMaxIntervalMicros(0),
           m_actualFrameRate(0),
           m_playMarkerPosition(WaveformWidgetRenderer::s_defaultPlayMarkerPosition) {
     m_visualGain[All] = 1.0;
@@ -912,6 +916,7 @@ void WaveformWidgetFactory::renderSelf() {
         //qDebug() << "emit" << m_vsyncThread->elapsed() - t1;
 
         m_frameCnt += 1.0f;
+        logFramePacing();
         mixxx::Duration timeCnt = m_time.elapsed();
         if (timeCnt > mixxx::Duration::fromSeconds(1)) {
             m_time.start();
@@ -925,6 +930,40 @@ void WaveformWidgetFactory::renderSelf() {
     m_pGuiTick->process();
 
     //qDebug() << "refresh end" << m_vsyncThread->elapsed();
+}
+
+void WaveformWidgetFactory::logFramePacing() {
+    // Bite DJ: a frame that starts more than half an interval late was shown
+    // twice, so the scroll visibly hitched. Summarised every 10 s, and only
+    // when that happened, so a device log says whether a stagger seen on the
+    // panel is a missed frame (timing) or not (drawing).
+    constexpr qint64 kWindowMicros = 10 * 1000 * 1000;
+    if (!m_pacingStarted) {
+        m_pacingStarted = true;
+        m_frameIntervalTimer.start();
+        m_pacingWindowTimer.start();
+        return;
+    }
+    const qint64 interval = m_frameIntervalTimer.restart().toIntegerMicros();
+    const qint64 expected = m_vsyncThread->getSyncIntervalTimeMicros();
+    ++m_pacingFrames;
+    if (interval > expected * 3 / 2) {
+        ++m_pacingLateFrames;
+    }
+    m_pacingMaxIntervalMicros = std::max(m_pacingMaxIntervalMicros, interval);
+    if (m_pacingWindowTimer.elapsed().toIntegerMicros() < kWindowMicros) {
+        return;
+    }
+    if (m_pacingLateFrames > 0) {
+        qInfo() << "Waveform frame pacing:" << m_pacingLateFrames << "of"
+                << m_pacingFrames << "frames late, worst gap"
+                << m_pacingMaxIntervalMicros / 1000.0 << "ms (interval"
+                << expected / 1000.0 << "ms)";
+    }
+    m_pacingWindowTimer.restart();
+    m_pacingFrames = 0;
+    m_pacingLateFrames = 0;
+    m_pacingMaxIntervalMicros = 0;
 }
 
 void WaveformWidgetFactory::render() {

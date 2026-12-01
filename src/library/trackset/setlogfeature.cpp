@@ -337,6 +337,15 @@ void SetlogFeature::onRightClickChild(const QPoint& globalPos, const QModelIndex
 /// sessions that drive carries. Nothing else — a set that was not played off a
 /// removable drive is not recorded anywhere.
 void SetlogFeature::constructChildModel() {
+    // Bite DJ: History is the history of the drives plugged in, so with none
+    // there is nothing to show and the sidebar has no History entry at all
+    // (isSidebarVisibleByDefault covers startup). Shown before the rows go
+    // in, because the sidebar does not forward row changes of a hidden
+    // feature, and hidden only once they are gone.
+    const bool anyDrive = !m_usbMountPoints.isEmpty();
+    if (anyDrive) {
+        emit requestSidebarVisibility(this, true);
+    }
     clearChildModel();
     std::vector<std::unique_ptr<TreeItem>> itemList;
     itemList.reserve(m_usbMountPoints.size());
@@ -370,6 +379,9 @@ void SetlogFeature::constructChildModel() {
     m_pSidebarModel->insertTreeItemRows(std::move(itemList), 0);
     // The rebuilt items know nothing of what is still loading.
     markNodeLoading(m_loadingNodeData, true);
+    if (!anyDrive) {
+        emit requestSidebarVisibility(this, false);
+    }
 }
 
 void SetlogFeature::decorateChild(TreeItem* pChild, int playlistId) {

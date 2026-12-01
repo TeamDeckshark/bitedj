@@ -2,6 +2,9 @@
 
 #include <QObject>
 #include <QStack>
+#include <atomic>
+#include <memory>
+#include <vector>
 
 #include "control/controlvalue.h"
 #include "engine/controls/enginecontrol.h"
@@ -16,6 +19,8 @@ class RateControl;
 class LoopMoveControl;
 class BeatJumpControl;
 class BeatLoopingControl;
+class BeatPadSizeControl;
+class BeatJumpPadControl;
 
 class LoopingControl : public EngineControl {
     Q_OBJECT
@@ -171,6 +176,15 @@ class LoopingControl : public EngineControl {
     void clearActiveBeatLoop();
     void clearLoopInfoAndControls();
     void updateBeatLoopingControls();
+    // Pad slots (see beatpadcontrol.h). A loop pad is lit while the running
+    // loop is a beatloop of the pad's size.
+    void createBeatPads(const QString& group);
+    void updateLoopPadIndicators();
+    void slotResetLoopPads(double pressed);
+    void slotResetJumpPads(double pressed);
+    // Sets beatloop_pads_customized / beatjump_pads_customized: 1 while any
+    // pad of that kind holds something other than its default amount.
+    void updatePadsCustomized();
     bool currentLoopMatchesBeatloopSize(const LoopInfo& loopInfo) const;
     bool quantizeEnabledAndHasTrueTrackBeats() const;
 
@@ -250,6 +264,23 @@ class LoopingControl : public EngineControl {
     // Array of BeatLoopingControls, one for each size.
     QList<BeatLoopingControl*> m_beatLoops;
 
+    // Decks only: one BeatLoopingControl per pad whose size the DJ sets, and
+    // the size each follows.
+    struct LoopPad {
+        std::unique_ptr<BeatLoopingControl> pLoop;
+        std::unique_ptr<BeatPadSizeControl> pSize;
+    };
+    std::vector<LoopPad> m_loopPads;
+    std::vector<std::unique_ptr<BeatJumpPadControl>> m_jumpPads;
+    std::unique_ptr<ControlPushButton> m_pLoopPadsReset;
+    std::unique_ptr<ControlPushButton> m_pJumpPadsReset;
+    std::unique_ptr<ControlObject> m_pLoopPadsCustomized;
+    std::unique_ptr<ControlObject> m_pJumpPadsCustomized;
+    // Whether the running loop (if any) is a beatloop of beatloop_size, as
+    // opposed to a manual loop_in/loop_out one: updateBeatLoopingControls()
+    // sets it, clearActiveBeatLoop() clears it.
+    std::atomic<bool> m_beatLoopSizeIsActive{false};
+
     ControlObject* m_pCOBeatJump;
     ControlObject* m_pCOBeatJumpSize;
     ControlPushButton* m_pCOBeatJumpSizeHalve;
@@ -269,6 +300,7 @@ class LoopingControl : public EngineControl {
     bool m_trueTrackBeats;
 
     friend class LoopingControlTest;
+    friend class BeatPadEngineTest;
 };
 
 // Class for handling loop moves of a set size. This allows easy access from
@@ -319,12 +351,22 @@ class BeatLoopingControl : public QObject {
     Q_OBJECT
   public:
     BeatLoopingControl(const QString& group, double size);
+    /// A beatloop control whose size can change, named by `label` in place of
+    /// the size: `beatloop_<label>_activate`, `beatlooproll_<label>_activate`,
+    /// `beatloop_<label>_enabled`, ... Used for the pad slots.
+    BeatLoopingControl(const QString& group, const QString& label, double size);
 
     void activate();
     void deactivate();
+    bool isActive() const {
+        return m_bActive;
+    }
     inline double getSize() {
         return m_dBeatLoopSize;
     }
+    /// Takes effect at once, except while a roll is held: the roll is
+    /// released by its size, so it is applied when the roll lets go.
+    void setSize(double size);
   public slots:
     void slotLegacy(double value);
     void slotActivate(double value, LoopingControl::LoopAnchorPoint forcedAnchor);
@@ -342,8 +384,12 @@ class BeatLoopingControl : public QObject {
     void deactivateBeatLoopRoll(BeatLoopingControl*);
 
   private:
+    void createControls(const QString& group, const QString& label);
+
     double m_dBeatLoopSize;
+    double m_dPendingSize;
     bool m_bActive;
+    bool m_bRollHeld;
     std::unique_ptr<ControlPushButton> m_pLegacy;
     std::unique_ptr<ControlPushButton> m_pActivate;
     std::unique_ptr<ControlPushButton> m_pRActivate;

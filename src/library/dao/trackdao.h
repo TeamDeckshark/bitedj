@@ -11,6 +11,7 @@
 
 #include "library/dao/dao.h"
 #include "library/dao/fsanalysiscache.h"
+#include "library/dao/fsanalysiswriter.h"
 #include "library/relocatedtrack.h"
 #include "preferences/usersettings.h"
 #include "track/globaltrackcache.h"
@@ -216,6 +217,9 @@ class TrackDAO : public QObject, public virtual DAO, public virtual GlobalTrackC
 
     const UserSettingsPointer m_pConfig;
     mutable FsAnalysisCache m_fsAnalysisCache;
+    // Writes to the drive's analysis cache go through here, off the GUI
+    // thread; m_fsAnalysisCache above is only read from (see FsAnalysisWriter).
+    std::unique_ptr<FsAnalysisWriter> m_pFsAnalysisWriter;
 
     std::unique_ptr<QSqlQuery> m_pQueryTrackLocationInsert;
     std::unique_ptr<QSqlQuery> m_pQueryTrackLocationSelect;

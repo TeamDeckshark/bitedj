@@ -2,6 +2,7 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QIODevice>
 #include <QTextStream>
 #include <QtDebug>
@@ -62,6 +63,48 @@ bool isFileAuthoritativeKey(const ConfigKey& key) {
     return (key.group == kBiteDjGroup && key.item.startsWith(kUsbPortItemPrefix)) ||
             isLoggingKey(key);
 }
+
+// A deck, sampler or preview deck: [Channel1], [Sampler12], [PreviewDeck1].
+bool isPlayerGroup(const QString& group) {
+    return group.startsWith(QLatin1String("[Channel")) ||
+            group.startsWith(QLatin1String("[Sampler")) ||
+            group.startsWith(QLatin1String("[PreviewDeck"));
+}
+
+} // namespace
+
+bool isSessionOnlyConfigKey(const ConfigKey& key) {
+    const QString& group = key.group;
+    const QString& item = key.item;
+    if (isPlayerGroup(group)) {
+        // The deck's own buttons. Stock Mixxx persists them; here every boot
+        // starts from the same decks (see EngineBuffer, QuantizeControl and
+        // LoopingControl for the defaults).
+        return item == QLatin1String("keylock") ||
+                item == QLatin1String("quantize") ||
+                item == QLatin1String("loop_anchor");
+    }
+    if (group == QLatin1String("[InternalClock]")) {
+        // Follows the sync leader, so it only ever says what the last track
+        // that led was playing at. Stock Mixxx saves it on a clean exit.
+        return item == QLatin1String("bpm");
+    }
+    if (group == QLatin1String("[Recording]")) {
+        // Recordings only go to a USB drive (RecordingManager::startRecording),
+        // picked per take on Settings -> System, which sets Directory for the
+        // length of the take. Path and CuePath are the take's files, handed to
+        // the recorder through the config. None of it means anything once the
+        // take is over, and a Directory saved mid-take used to name a stick
+        // that is gone by the next boot.
+        return item == QLatin1String("Directory") ||
+                item == QLatin1String("Path") ||
+                item == QLatin1String("CuePath");
+    }
+    // The Settings page last open. Every page change used to rewrite the file.
+    return group == QLatin1String("[SettingsTab]") && item == QLatin1String("current");
+}
+
+namespace {
 
 // Push a file's contents all the way to the storage device. QFile::flush()
 // only moves Qt's own buffers into the kernel, which is not enough here: the
@@ -256,7 +299,18 @@ void ConfigObject<ValueType>::setUnchecked(const ConfigKey& k, const ValueType& 
         return;
     }
     m_values.insert(k, v);
-    markDirtyLocked();
+    if (!isSessionOnlyConfigKey(k)) {
+        noteChangeLocked(k);
+        markDirtyLocked();
+    }
+}
+
+template<class ValueType>
+void ConfigObject<ValueType>::noteChangeLocked(const ConfigKey& k) {
+    ++m_changesSinceSave;
+    if (mixxx::Logging::enabled(mixxx::LogLevel::Debug)) {
+        m_changedKeysSinceSave.insert(k);
+    }
 }
 
 template <class ValueType>
@@ -280,7 +334,10 @@ bool ConfigObject<ValueType>::remove(const ConfigKey& k) {
     }
     QWriteLocker lock(&m_valuesLock);
     if (m_values.remove(k) > 0) {
-        markDirtyLocked();
+        if (!isSessionOnlyConfigKey(k)) {
+            noteChangeLocked(k);
+            markDirtyLocked();
+        }
         return true;
     }
     return false;
@@ -303,6 +360,8 @@ template <class ValueType> bool ConfigObject<ValueType>::parse() {
         // Parse the file
         int group = 0;
         QString groupStr, line;
+        // Bite DJ: session-only lines an older release saved, reported below.
+        QStringList droppedSessionOnly;
         QTextStream text(&configfile);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
         DEBUG_ASSERT(text.encoding() == QStringConverter::Utf8);
@@ -324,6 +383,12 @@ template <class ValueType> bool ConfigObject<ValueType>::parse() {
                     val = val.trimmed();
                     //qDebug() << "control:" << key << "value:" << val;
                     ConfigKey k(groupStr, key);
+                    if (isSessionOnlyConfigKey(k)) {
+                        // Left over from a release that saved it; starts from
+                        // its default, and the next save drops the line.
+                        droppedSessionOnly.append(k.group + k.item);
+                        continue;
+                    }
                     ValueType m(val);
                     // Unchecked: reading the file is exactly how the
                     // file-authoritative keys are meant to get in.
@@ -332,6 +397,10 @@ template <class ValueType> bool ConfigObject<ValueType>::parse() {
             }
         }
         configfile.close();
+        // Kept rather than logged: mixxx.cfg is parsed before logging is set
+        // up (it says where the log goes). SettingsManager::logDebugState().
+        QWriteLocker lock(&m_valuesLock);
+        m_sessionOnlyIgnoredOnParse = droppedSessionOnly;
     }
     return true;
 }
@@ -384,6 +453,9 @@ template <class ValueType> void ConfigObject<ValueType>::reopen(const QString& f
     }
     // Values loaded from the file are in sync with the file.
     m_dirty.store(false);
+    QWriteLocker lock(&m_valuesLock);
+    m_changesSinceSave = 0;
+    m_changedKeysSinceSave.clear();
 }
 
 template<class ValueType>
@@ -412,9 +484,14 @@ bool ConfigObject<ValueType>::save() {
     // including entries added or edited since we parsed it — so a save can
     // never drop or stale them. Inserted without markDirty(): the file already
     // holds these values, and re-dirtying here would loop the autosave timer.
+    QElapsedTimer saveTimer;
+    saveTimer.start();
     const QMap<ConfigKey, ValueType> fileAuthoritativeValues = parseFileAuthoritativeKeys();
 
     QMap<ConfigKey, ValueType> values;
+    // Bite DJ: what this save carries, for the debug-level line at the end.
+    int changes = 0;
+    QSet<ConfigKey> changedKeys;
     {
         QWriteLocker lock(&m_valuesLock);
         for (auto i = fileAuthoritativeValues.constBegin();
@@ -424,6 +501,10 @@ bool ConfigObject<ValueType>::save() {
         }
         values = m_values;
         m_dirty.store(false);
+        changes = m_changesSinceSave;
+        m_changesSinceSave = 0;
+        changedKeys = std::move(m_changedKeysSinceSave);
+        m_changedKeysSinceSave.clear();
     }
     QFile tmpFile(m_filename + kTempFilenameExtension);
     if (!QDir(QFileInfo(tmpFile).absolutePath()).exists()) {
@@ -447,8 +528,15 @@ bool ConfigObject<ValueType>::save() {
     // the stream.pos alone will yield wrong warnings. We therefore estimate
     // a minimum length as an additional safety check.
     qint64 minLength = 0;
+    int written = 0;
+    QStringList sessionOnlyLeftOut;
     for (auto i = values.constBegin(); i != values.constEnd(); ++i) {
         //qDebug() << "group:" << it.key().group << "item" << it.key().item << "val" << it.value()->value;
+        if (isSessionOnlyConfigKey(i.key())) {
+            sessionOnlyLeftOut.append(i.key().group + i.key().item);
+            continue;
+        }
+        ++written;
         if (i.key().group != group) {
             group = i.key().group;
             stream << "\n"
@@ -460,6 +548,7 @@ bool ConfigObject<ValueType>::save() {
     }
 
     stream.flush();
+    const qint64 bytesWritten = stream.pos();
     // the stream is usually longer, depending on the amount of encoded data.
     if (stream.pos() < minLength || QFileInfo(tmpFile).size() != stream.pos()) {
         qWarning().nospace() << "Error while writing configuration file: " << tmpFile.fileName();
@@ -525,6 +614,36 @@ bool ConfigObject<ValueType>::save() {
 
     // ... and make the rename itself survive a power cut.
     fsyncDirectory(QFileInfo(m_filename).absolutePath());
+
+    // Bite DJ: one line per save at --log-level debug,
+    // so a session log shows how often the card is written, what each write
+    // was for, and that session state stays out of the file. "changes" counts
+    // every set() since the last save; the keys are the distinct ones.
+    if (mixxx::Logging::enabled(mixxx::LogLevel::Debug)) {
+        QStringList keys;
+        keys.reserve(changedKeys.size());
+        for (const ConfigKey& k : std::as_const(changedKeys)) {
+            keys.append(k.group + k.item);
+        }
+        keys.sort();
+        constexpr int kMaxKeysLogged = 12;
+        const int moreKeys = static_cast<int>(keys.size()) - kMaxKeysLogged;
+        if (moreKeys > 0) {
+            keys = keys.mid(0, kMaxKeysLogged);
+            keys.append(QStringLiteral("(+%1 more)").arg(moreKeys));
+        }
+        sessionOnlyLeftOut.sort();
+        qDebug().noquote().nospace()
+                << "ConfigObject: saved " << m_filename << ": " << written
+                << " keys, " << bytesWritten << " bytes, written+fsynced in "
+                << saveTimer.elapsed() << " ms; " << changes
+                << " change(s) since the last save: "
+                << (keys.isEmpty() ? QStringLiteral("-") : keys.join(QLatin1Char(' ')))
+                << "; session-only, not written: "
+                << (sessionOnlyLeftOut.isEmpty()
+                                   ? QStringLiteral("-")
+                                   : sessionOnlyLeftOut.join(QLatin1Char(' ')));
+    }
 
     return true;
 }

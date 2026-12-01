@@ -23,6 +23,7 @@
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
 #include "mixer/crossfaderassignlock.h"
+#include "mixer/decklayer.h"
 #include "mixer/playerinfo.h"
 #include "mixer/playermanager.h"
 #include "mixer/samplerdrive.h"
@@ -39,6 +40,7 @@
 #include "skin/characterpriority.h"
 #include "skin/highcontrast.h"
 #include "skin/skincontrols.h"
+#include "skin/waveformorientation.h"
 #include "soundio/soundmanager.h"
 #include "sources/soundsourceproxy.h"
 #include "util/clipboard.h"
@@ -213,6 +215,10 @@ CoreServices::CoreServices(const CmdlineArgs& args, QApplication* pApp)
     // called after the GUI is initialized
     initializeSettings();
     initializeLogging();
+    // Bite DJ: only now can the settings' startup state reach the log.
+    if (mixxx::Logging::enabled(mixxx::LogLevel::Debug)) {
+        m_pSettingsManager->logDebugState();
+    }
     // Only record stats in developer mode.
     if (m_cmdlineArgs.getDeveloper()) {
         StatsManager::createInstance();
@@ -547,6 +553,11 @@ void CoreServices::initialize(QApplication* pApp) {
     // error dialog shown from here on inherit.
     m_pCharacterPriority = std::make_unique<CharacterPriority>(pConfig);
 
+    // Bite DJ: waveform orientation. The skin parser picks the vertical or
+    // horizontal Play-page waveform templates off it, so it has to exist
+    // before the skin parses too.
+    m_pWaveformOrientation = std::make_unique<WaveformOrientation>(pConfig);
+
     // Bite DJ: in-skin audio device picker singleton. Constructed after
     // Notifications (it publishes status via Notifications::publish) and
     // before the skin parses (WAudioDeviceList subscribes at construction).
@@ -557,6 +568,12 @@ void CoreServices::initialize(QApplication* pApp) {
     // timing as above — after Notifications (it warns on a rejected change)
     // and the decks, before the skin binds [BiteDJ],xfader_assign_enabled.
     m_pCrossfaderAssignLock = std::make_unique<CrossfaderAssignLock>();
+
+    // Bite DJ: decks 3 and 4 on a two-deck controller ([BiteDJ],four_decks and
+    // the top bar's per-side deck toggles). Before the skin parses, which
+    // binds both, and before the controllers come up at the end of startup,
+    // which read deck_layer to decide which decks their mappings address.
+    m_pDeckLayer = std::make_unique<DeckLayer>(pConfig);
 
     // Bite DJ: in-skin MIDI controller picker singleton. Subscribes to
     // ControllerManager::devicesChanged for hot-plug updates and routes
@@ -732,6 +749,7 @@ void CoreServices::finalize() {
     // Its request handlers sit on the decks' orientation COs; drop them while
     // the decks still exist.
     m_pCrossfaderAssignLock.reset();
+    m_pDeckLayer.reset();
     // Holds shared_ptrs to PlayerManager and RecordingManager (both deleted
     // further below); drop it here. Its destructor also stops a per-drive
     // recording, which needs both of them alive.

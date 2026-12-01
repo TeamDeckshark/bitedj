@@ -1,0 +1,54 @@
+{
+  "description": "Deck strip overview with cues on the bar ticks: deck 1 on rekordbox's 90 BPM grid with quantize on, so every cue snaps onto a beat. Hot cues 1-2, a hot cue loop on 3, a memory cue and a memory loop. The cue lines, loop ranges and labels must all paint over the beat ticks, never under them.",
+  "size": [800, 480],
+  "rekordbox": [
+    {"file": "../sine-30.wav", "key": "8A", "anlz": "anlz/beatgrid_90.DAT"}
+  ],
+  "steps": [
+    {"load": "../sine-30.wav", "group": "[Channel1]"},
+    {"waitFor": "[Channel1],track_loaded", "value": 1},
+    {"waitFor": "[Channel1],analysis_source_available", "value": 1},
+    {"waitForAnalysis": true},
+    {"wait": 2000},
+    {"set": "[Channel1],quantize", "value": 1},
+    {"set": "[Tab],overview", "value": 1},
+
+    {"set": "[Channel1],playposition", "value": 0.2889},
+    {"wait": 300},
+    {"set": "[Channel1],hotcue_1_setcue", "value": 1},
+    {"set": "[Channel1],hotcue_1_setcue", "value": 0},
+
+    {"set": "[Channel1],playposition", "value": 0.4667},
+    {"wait": 300},
+    {"set": "[Channel1],hotcue_2_setcue", "value": 1},
+    {"set": "[Channel1],hotcue_2_setcue", "value": 0},
+
+    {"set": "[Channel1],playposition", "value": 0.1111},
+    {"wait": 300},
+    {"set": "[Channel1],hotcue_3_setloop", "value": 1},
+    {"set": "[Channel1],hotcue_3_setloop", "value": 0},
+
+    {"set": "[Channel1],playposition", "value": 0.6444},
+    {"wait": 300},
+    {"set": "[Channel1],cue_set", "value": 1},
+    {"set": "[Channel1],cue_set", "value": 0},
+    {"wait": 300},
+    {"set": "[Channel1],memorycue_set", "value": 1},
+    {"set": "[Channel1],memorycue_set", "value": 0},
+
+    {"set": "[Channel1],playposition", "value": 0.8222},
+    {"wait": 300},
+    {"set": "[Channel1],beatloop_4_activate", "value": 1},
+    {"set": "[Channel1],beatloop_4_activate", "value": 0},
+    {"wait": 300},
+    {"set": "[Channel1],memorycue_set", "value": 1},
+    {"set": "[Channel1],memorycue_set", "value": 0},
+    {"set": "[Channel1],reloop_toggle", "value": 1},
+    {"set": "[Channel1],reloop_toggle", "value": 0},
+
+    {"set": "[Channel1],playposition", "value": 0.0},
+    {"waitFor": "[Channel1],memorycue_count", "value": 2},
+    {"wait": 500},
+    {"snapshot": "overview_cues"}
+  ]
+}

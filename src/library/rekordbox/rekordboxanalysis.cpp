@@ -6,9 +6,11 @@
 #include <memory>
 
 #include "library/dao/fsanalysiscache.h"
+#include "library/dao/fsanalysiswriter.h"
 #include "library/rekordbox/rekordboxanlz.h"
 #include "library/rekordbox/rekordboxconstants.h"
 #include "library/rekordbox/rekordboxkeydisplay.h"
+#include "library/rekordbox/rekordboxwaveform.h"
 #include "track/keyfactory.h"
 #include "track/keys.h"
 #include "track/track.h"
@@ -170,6 +172,12 @@ RekordboxAnalysis::Result RekordboxAnalysis::apply(const TrackPointer& pTrack,
             if (exportKeys && pTrack->getKeys() != *exportKeys) {
                 pTrack->setKeys(*exportKeys);
             }
+            // Rekordbox's waveform too, so the analyzer never decodes the
+            // whole file to draw one (RekordboxWaveform). An export without
+            // one leaves the track to the analyzer's, as before.
+            if (!RekordboxWaveform::isRekordbox(pTrack->getWaveform())) {
+                RekordboxWaveform::attach(pTrack, entry->anlzPath);
+            }
             result.source = AnalysisSource::Rekordbox;
             return result;
         }
@@ -177,10 +185,18 @@ RekordboxAnalysis::Result RekordboxAnalysis::apply(const TrackPointer& pTrack,
     }
 
     result.source = AnalysisSource::BiteDJ;
+    // Bite DJ's analysis draws Bite DJ's waveform: the analyzer loads it from
+    // the drive's cache, or computes it.
+    if (RekordboxWaveform::detach(pTrack)) {
+        result.needsAnalysis = true;
+    }
     if (isRekordboxBeats(pTrack->getBeats())) {
         const mixxx::audio::SampleRate sampleRate = pTrack->getSampleRate();
         mixxx::BeatsPointer pOwn;
-        if (cache.isEnabled() && sampleRate.isValid()) {
+        // A grid TrackDAO has queued for the drive is newer than the drive's.
+        if (const auto pending = FsAnalysisWriter::anyPendingBeats(location)) {
+            pOwn = *pending;
+        } else if (cache.isEnabled() && sampleRate.isValid()) {
             pOwn = cache.getTrackBeats(location, sampleRate);
         }
         // An older build stored the imported grid where Bite DJ's goes.
@@ -193,7 +209,8 @@ RekordboxAnalysis::Result RekordboxAnalysis::apply(const TrackPointer& pTrack,
     }
     if (isFromRekordbox(pTrack->getKeys(), exportKeys)) {
         std::optional<Keys> own;
-        if (cache.isEnabled()) {
+        own = FsAnalysisWriter::anyPendingKeys(location);
+        if (!own && cache.isEnabled()) {
             own = cache.getTrackKeys(location);
         }
         if (own && !isFromRekordbox(*own, exportKeys) &&

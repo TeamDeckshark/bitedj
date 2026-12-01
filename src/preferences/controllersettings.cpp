@@ -181,11 +181,11 @@ ControllerSettings::ControllerSettings(UserSettingsPointer pConfig,
     // directly, with no flash of Overview while the post-show watchdog
     // catches up.
     //
-    // Persist semantics match the skin: skin.xml has no persist attribute
-    // on its <WidgetStack currentpage="[Tab],current">, settings.xml has
-    // persist="true" on the inner stack. The persistent CO loads its
-    // initial value from mixxx.cfg in its ctor, which we then overwrite
-    // below if we decide to navigate.
+    // Neither persists, matching the skin: neither <WidgetStack> carries a
+    // persist attribute. Settings opens on its first page each boot unless we
+    // navigate below; the last page open is session state (see
+    // isSessionOnlyConfigKey), and remembering it cost a config save on every
+    // page change.
     m_pCoTabCurrent = std::make_unique<ControlObject>(
             ConfigKey(QStringLiteral("[Tab]"), QStringLiteral("current")));
     m_pCoSettingsTabCurrent = std::make_unique<ControlObject>(
@@ -193,7 +193,8 @@ ControllerSettings::ControllerSettings(UserSettingsPointer pConfig,
                     QStringLiteral("current")),
             /* bIgnoreNops */ true,
             /* bTrack */ false,
-            /* bPersist */ true);
+            // Bite DJ: not persisted (see isSessionOnlyConfigKey).
+            /* bPersist */ false);
 
     // Synchronous startup nav decision. The audio-output device is the
     // reliable sync proxy for "is this rig usable" — AudioDeviceSettings

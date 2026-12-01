@@ -17,6 +17,7 @@
 #include <QString>
 #include <QStringList>
 #include <QTextCodec>
+#include <QThread>
 #include <QtDebug>
 #include <algorithm>
 #include <cmath>
@@ -73,6 +74,10 @@ const QString kPLaylistPathDelimiter = QStringLiteral("-->");
 // Consecutive empty background enumerations required before a device is
 // removed from the sidebar and its rows cleared.
 constexpr int kBgEmptyScansBeforeRemoval = 3;
+
+// Bite DJ: a device's rows are written in batches (BatchedTransaction in
+// queryutil.h), so the in-memory library database is never write-locked for
+// longer than one batch while a drive imports.
 
 QString findRekordboxPdbPath(const QString& devicePath) {
     const QDir deviceDir(devicePath);
@@ -581,6 +586,7 @@ void buildPlaylistTree(
         const QHash<uint32_t, int>& trackIdsByRbId,
         const QString& playlistPath,
         const QString& device,
+        BatchedTransaction* pBatch,
         QSet<uint32_t> ancestors = {});
 
 QString parseDeviceDB(mixxx::DbConnectionPoolPtr dbConnectionPool, TreeItem* deviceItem) {
@@ -774,8 +780,9 @@ QString parseDeviceDB(mixxx::DbConnectionPoolPtr dbConnectionPool, TreeItem* dev
     }
 
     // The device has been read; everything below is local database work only,
-    // so the write lock is held for as short a time as the inserts take.
-    ScopedTransaction transaction(database);
+    // written in short batches (see BatchedTransaction) so the write lock is
+    // never held for long.
+    BatchedTransaction transaction(database);
 
     QSqlQuery query(database);
     query.prepare("INSERT OR IGNORE INTO " + kRekordboxLibraryTable +
@@ -805,6 +812,9 @@ QString parseDeviceDB(mixxx::DbConnectionPoolPtr dbConnectionPool, TreeItem* dev
     trackIdsByRbId.reserve(static_cast<int>(trackRows.size()));
     int audioFilesCount = 0;
     for (rekordbox_pdb_t::track_row_t* trackRow : trackRows) {
+        // A track's library row and its entry in the device playlist are
+        // written in the same batch.
+        transaction.beforeRow();
         bool sharedFile = false;
         const int trackID = insertTrack(database,
                 trackRow,
@@ -857,7 +867,8 @@ QString parseDeviceDB(mixxx::DbConnectionPoolPtr dbConnectionPool, TreeItem* dev
                 playlistTrackMap,
                 trackIdsByRbId,
                 devicePath,
-                device);
+                device,
+                &transaction);
     }
 
     qDebug() << "Found: " << audioFilesCount << " audio files in Rekordbox device " << device;
@@ -878,6 +889,7 @@ void buildPlaylistTree(
         const QHash<uint32_t, int>& trackIdsByRbId,
         const QString& playlistPath,
         const QString& device,
+        BatchedTransaction* pBatch,
         QSet<uint32_t> ancestors) {
     // A corrupt export can make a folder its own ancestor, which would recurse
     // until the stack ran out.
@@ -898,6 +910,10 @@ void buildPlaylistTree(
         QString playlistItemName = playlistNameMap[childID];
 
         QString currentPath = playlistPath + kPLaylistPathDelimiter + playlistItemName;
+
+        // The playlist's own row, its id lookup and the clearing of stale
+        // links below stay in one batch.
+        pBatch->beforeRow();
 
         TreeItem* child = parent->appendChild(playlistItemName,
                 QVariant(QList<QString>{currentPath, IS_NOT_RECORDBOX_DEVICE}));
@@ -962,6 +978,7 @@ void buildPlaylistTree(
             int position = 0;
             for (const uint32_t rbTrackID : entries) {
                 ++position;
+                pBatch->beforeRow();
 
                 const int trackID = trackIdsByRbId.value(rbTrackID, -1);
                 if (trackID < 0) {
@@ -997,6 +1014,7 @@ void buildPlaylistTree(
                     trackIdsByRbId,
                     currentPath,
                     device,
+                    pBatch,
                     ancestors);
         }
     }
@@ -1242,6 +1260,69 @@ BeatsPointer readBeatGrid(const QString& anlzPath,
         }
     }
     return nullptr;
+}
+
+std::vector<WaveformColumn> readScrollWaveform(const QString& anlzPath) {
+    std::vector<WaveformColumn> columns;
+    const QString extPath = anlzPath.left(anlzPath.length() - 3) + QStringLiteral("EXT");
+    if (!anlzPath.endsWith(QStringLiteral(".DAT"), Qt::CaseInsensitive) ||
+            !QFileInfo(extPath).isFile()) {
+        return columns;
+    }
+    std::ifstream ifs(extPath.toStdString(), std::ifstream::binary);
+    kaitai::kstream ks(&ifs);
+    rekordbox_anlz_t anlz = rekordbox_anlz_t(&ks);
+
+    const auto scale5 = [](int height) {
+        return static_cast<unsigned char>((height * 255 + 15) / 31);
+    };
+    std::string blue; // PWV3, kept in case the file has no PWV5
+    bool haveBlue = false;
+    for (const auto& section : *anlz.sections()) {
+        if (section->fourcc() == rekordbox_anlz_t::SECTION_TAGS_WAVE_COLOR_SCROLL) {
+            const auto* pTag = static_cast<rekordbox_anlz_t::wave_color_scroll_tag_t*>(
+                    section->body());
+            const std::string entries = pTag->entries();
+            if (pTag->len_entry_bytes() != 2 || entries.size() < 2) {
+                continue;
+            }
+            columns.reserve(entries.size() / 2);
+            for (size_t i = 0; i + 1 < entries.size(); i += 2) {
+                const int bits = (static_cast<unsigned char>(entries[i]) << 8) |
+                        static_cast<unsigned char>(entries[i + 1]);
+                const int red = (bits >> 13) & 0x7;
+                const int green = (bits >> 10) & 0x7;
+                const int blue = (bits >> 7) & 0x7;
+                const int all = scale5((bits >> 2) & 0x1f);
+                const int brightest = std::max({red, green, blue});
+                WaveformColumn column;
+                column.all = static_cast<unsigned char>(all);
+                if (brightest > 0) {
+                    column.low = static_cast<unsigned char>(all * red / brightest);
+                    column.mid = static_cast<unsigned char>(all * green / brightest);
+                    column.high = static_cast<unsigned char>(all * blue / brightest);
+                }
+                columns.push_back(column);
+            }
+            return columns;
+        }
+        if (section->fourcc() == rekordbox_anlz_t::SECTION_TAGS_WAVE_SCROLL && !haveBlue) {
+            const auto* pTag = static_cast<rekordbox_anlz_t::wave_scroll_tag_t*>(
+                    section->body());
+            if (pTag->len_entry_bytes() == 1) {
+                blue = pTag->entries();
+                haveBlue = true;
+            }
+        }
+    }
+    if (haveBlue) {
+        columns.reserve(blue.size());
+        for (const char byte : blue) {
+            const unsigned char all = scale5(static_cast<unsigned char>(byte) & 0x1f);
+            columns.push_back(WaveformColumn{all, all, all, all});
+        }
+    }
+    return columns;
 }
 
 int timingOffsetForFile(const QString& location) {
@@ -2232,6 +2313,12 @@ void RekordboxFeature::activateChild(const QModelIndex& index) {
     if (doParseDeviceDB) {
         qDebug() << "Parse Rekordbox Device DB: " << playlist;
 
+        // Bite DJ: the device row spins until its playlists are in, the way
+        // a History session does while it is read off the drive. Its rows are
+        // written in batches meanwhile (BatchedTransaction) and the device
+        // opens only once they are all there (onTracksFound).
+        markForegroundParse(index);
+
         // Let a worker thread do the XML parsing
         m_tracksFuture = QtConcurrent::run(parseDeviceDB, static_cast<Library*>(parent())->dbConnectionPool(), item);
         m_tracksFutureWatcher.setFuture(m_tracksFuture);
@@ -2537,8 +2624,29 @@ void RekordboxFeature::ejectDevice(const QString& mountPoint) {
     }
 }
 
+void RekordboxFeature::markForegroundParse(const QModelIndex& index) {
+    if (m_foregroundParseIndex.isValid()) {
+        TreeItem* pItem = m_pSidebarModel->getItem(m_foregroundParseIndex);
+        if (pItem) {
+            pItem->setLoading(false);
+        }
+        m_pSidebarModel->triggerRepaint(m_foregroundParseIndex);
+    }
+    m_foregroundParseIndex = QPersistentModelIndex(index);
+    if (m_foregroundParseIndex.isValid()) {
+        TreeItem* pItem = m_pSidebarModel->getItem(m_foregroundParseIndex);
+        if (pItem) {
+            pItem->setLoading(true);
+        }
+        m_pSidebarModel->triggerRepaint(m_foregroundParseIndex);
+    }
+}
+
 void RekordboxFeature::onTracksFound() {
     qDebug() << "onTracksFound";
+    // Stops the device row's spinner, on the failure path too. A row removed
+    // mid-parse (the drive was pulled) has left the persistent index invalid.
+    markForegroundParse(QModelIndex());
     m_pSidebarModel->triggerRepaint();
 
     QString devicePlaylist;

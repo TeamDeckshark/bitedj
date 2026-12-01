@@ -970,6 +970,7 @@
                 <midino>0x17</midino>
                 <options>
                     <fourteen-bit-msb/>
+                    <soft-takeover/>
                 </options>
             </control>
             <control>
@@ -980,6 +981,7 @@
                 <midino>0x37</midino>
                 <options>
                     <fourteen-bit-lsb/>
+                    <soft-takeover/>
                 </options>
             </control>
             <control>
@@ -990,6 +992,7 @@
                 <midino>0x18</midino>
                 <options>
                     <fourteen-bit-msb/>
+                    <soft-takeover/>
                 </options>
             </control>
             <control>
@@ -1000,6 +1003,7 @@
                 <midino>0x38</midino>
                 <options>
                     <fourteen-bit-lsb/>
+                    <soft-takeover/>
                 </options>
             </control>
 
@@ -1615,9 +1619,9 @@
             <!-- BEAT LOOP MODE START -->
 
             <control>
-                <description>PAD 1 (DECK1) BEAT LOOP MODE - hold - 1/4 Beatloop Roll (momentary, slip)</description>
+                <description>PAD 1 (DECK1) BEAT LOOP MODE - hold - Beatloop Roll of pad slot 1 (default 1/4, set on screen) (momentary, slip)</description>
                 <group>[Channel1]</group>
-                <key>beatlooproll_0.25_activate</key>
+                <key>beatlooproll_pad1_activate</key>
                 <status>0x97</status>
                 <midino>0x60</midino>
                 <options>
@@ -1625,9 +1629,9 @@
                 </options>
             </control>
             <control>
-                <description>PAD 1 (DECK2) BEAT LOOP MODE - hold - 1/4 Beatloop Roll (momentary, slip)</description>
+                <description>PAD 1 (DECK2) BEAT LOOP MODE - hold - Beatloop Roll of pad slot 1 (default 1/4, set on screen) (momentary, slip)</description>
                 <group>[Channel2]</group>
-                <key>beatlooproll_0.25_activate</key>
+                <key>beatlooproll_pad1_activate</key>
                 <status>0x99</status>
                 <midino>0x60</midino>
                 <options>
@@ -1635,9 +1639,9 @@
                 </options>
             </control>
             <control>
-                <description>PAD 2 (DECK1) BEAT LOOP MODE - hold - 1/2 Beatloop Roll (momentary, slip)</description>
+                <description>PAD 2 (DECK1) BEAT LOOP MODE - hold - Beatloop Roll of pad slot 2 (default 1/2, set on screen) (momentary, slip)</description>
                 <group>[Channel1]</group>
-                <key>beatlooproll_0.5_activate</key>
+                <key>beatlooproll_pad2_activate</key>
                 <status>0x97</status>
                 <midino>0x61</midino>
                 <options>
@@ -1645,9 +1649,9 @@
                 </options>
             </control>
             <control>
-                <description>PAD 2 (DECK2) BEAT LOOP MODE - hold - 1/2 Beatloop Roll (momentary, slip)</description>
+                <description>PAD 2 (DECK2) BEAT LOOP MODE - hold - Beatloop Roll of pad slot 2 (default 1/2, set on screen) (momentary, slip)</description>
                 <group>[Channel2]</group>
-                <key>beatlooproll_0.5_activate</key>
+                <key>beatlooproll_pad2_activate</key>
                 <status>0x99</status>
                 <midino>0x61</midino>
                 <options>
@@ -1655,9 +1659,9 @@
                 </options>
             </control>
             <control>
-                <description>PAD 3 (DECK1) BEAT LOOP MODE - hold - 1/1 Beatloop Roll (momentary, slip)</description>
+                <description>PAD 3 (DECK1) BEAT LOOP MODE - hold - Beatloop Roll of pad slot 3 (default 1, set on screen) (momentary, slip)</description>
                 <group>[Channel1]</group>
-                <key>beatlooproll_1_activate</key>
+                <key>beatlooproll_pad3_activate</key>
                 <status>0x97</status>
                 <midino>0x62</midino>
                 <options>
@@ -1665,9 +1669,9 @@
                 </options>
             </control>
             <control>
-                <description>PAD 3 (DECK2) BEAT LOOP MODE - hold - 1/1 Beatloop Roll (momentary, slip)</description>
+                <description>PAD 3 (DECK2) BEAT LOOP MODE - hold - Beatloop Roll of pad slot 3 (default 1, set on screen) (momentary, slip)</description>
                 <group>[Channel2]</group>
-                <key>beatlooproll_1_activate</key>
+                <key>beatlooproll_pad3_activate</key>
                 <status>0x99</status>
                 <midino>0x62</midino>
                 <options>
@@ -1675,9 +1679,9 @@
                 </options>
             </control>
             <control>
-                <description>PAD 4 (DECK1) BEAT LOOP MODE - hold - 2 Beatloop Roll (momentary, slip)</description>
+                <description>PAD 4 (DECK1) BEAT LOOP MODE - hold - Beatloop Roll of pad slot 4 (default 2, set on screen) (momentary, slip)</description>
                 <group>[Channel1]</group>
-                <key>beatlooproll_2_activate</key>
+                <key>beatlooproll_pad4_activate</key>
                 <status>0x97</status>
                 <midino>0x63</midino>
                 <options>
@@ -1685,9 +1689,9 @@
                 </options>
             </control>
             <control>
-                <description>PAD 4 (DECK2) BEAT LOOP MODE - hold - 2 Beatloop Roll (momentary, slip)</description>
+                <description>PAD 4 (DECK2) BEAT LOOP MODE - hold - Beatloop Roll of pad slot 4 (default 2, set on screen) (momentary, slip)</description>
                 <group>[Channel2]</group>
-                <key>beatlooproll_2_activate</key>
+                <key>beatlooproll_pad4_activate</key>
                 <status>0x99</status>
                 <midino>0x63</midino>
                 <options>
@@ -1695,9 +1699,9 @@
                 </options>
             </control>
             <control>
-                <description>PAD 5 (DECK1) BEAT LOOP MODE - press - 4 Beatloop</description>
+                <description>PAD 5 (DECK1) BEAT LOOP MODE - press - Beatloop of pad slot 5 (default 4, set on screen)</description>
                 <group>[Channel1]</group>
-                <key>beatloop_4_toggle</key>
+                <key>beatloop_pad5_toggle</key>
                 <status>0x97</status>
                 <midino>0x64</midino>
                 <options>
@@ -1705,9 +1709,9 @@
                 </options>
             </control>
             <control>
-                <description>PAD 5 (DECK2) BEAT LOOP MODE - press - 4 Beatloop</description>
+                <description>PAD 5 (DECK2) BEAT LOOP MODE - press - Beatloop of pad slot 5 (default 4, set on screen)</description>
                 <group>[Channel2]</group>
-                <key>beatloop_4_toggle</key>
+                <key>beatloop_pad5_toggle</key>
                 <status>0x99</status>
                 <midino>0x64</midino>
                 <options>
@@ -1715,9 +1719,9 @@
                 </options>
             </control>
             <control>
-                <description>PAD 6 (DECK1) BEAT LOOP MODE - press - 8 Beatloop</description>
+                <description>PAD 6 (DECK1) BEAT LOOP MODE - press - Beatloop of pad slot 6 (default 8, set on screen)</description>
                 <group>[Channel1]</group>
-                <key>beatloop_8_toggle</key>
+                <key>beatloop_pad6_toggle</key>
                 <status>0x97</status>
                 <midino>0x65</midino>
                 <options>
@@ -1725,9 +1729,9 @@
                 </options>
             </control>
             <control>
-                <description>PAD 6 (DECK2) BEAT LOOP MODE - press - 8 Beatloop</description>
+                <description>PAD 6 (DECK2) BEAT LOOP MODE - press - Beatloop of pad slot 6 (default 8, set on screen)</description>
                 <group>[Channel2]</group>
-                <key>beatloop_8_toggle</key>
+                <key>beatloop_pad6_toggle</key>
                 <status>0x99</status>
                 <midino>0x65</midino>
                 <options>
@@ -1735,9 +1739,9 @@
                 </options>
             </control>
             <control>
-                <description>PAD 7 (DECK1) BEAT LOOP MODE - press - 16 Beatloop</description>
+                <description>PAD 7 (DECK1) BEAT LOOP MODE - press - Beatloop of pad slot 7 (default 16, set on screen)</description>
                 <group>[Channel1]</group>
-                <key>beatloop_16_toggle</key>
+                <key>beatloop_pad7_toggle</key>
                 <status>0x97</status>
                 <midino>0x66</midino>
                 <options>
@@ -1745,9 +1749,9 @@
                 </options>
             </control>
             <control>
-                <description>PAD 7 (DECK2) BEAT LOOP MODE - press - 16 Beatloop</description>
+                <description>PAD 7 (DECK2) BEAT LOOP MODE - press - Beatloop of pad slot 7 (default 16, set on screen)</description>
                 <group>[Channel2]</group>
-                <key>beatloop_16_toggle</key>
+                <key>beatloop_pad7_toggle</key>
                 <status>0x99</status>
                 <midino>0x66</midino>
                 <options>
@@ -1755,9 +1759,9 @@
                 </options>
             </control>
             <control>
-                <description>PAD 8 (DECK1) BEAT LOOP MODE - press - 32 Beatloop</description>
+                <description>PAD 8 (DECK1) BEAT LOOP MODE - press - Beatloop of pad slot 8 (default 32, set on screen)</description>
                 <group>[Channel1]</group>
-                <key>beatloop_32_toggle</key>
+                <key>beatloop_pad8_toggle</key>
                 <status>0x97</status>
                 <midino>0x67</midino>
                 <options>
@@ -1765,9 +1769,9 @@
                 </options>
             </control>
             <control>
-                <description>PAD 8 (DECK2) BEAT LOOP MODE - press - 32 Beatloop</description>
+                <description>PAD 8 (DECK2) BEAT LOOP MODE - press - Beatloop of pad slot 8 (default 32, set on screen)</description>
                 <group>[Channel2]</group>
-                <key>beatloop_32_toggle</key>
+                <key>beatloop_pad8_toggle</key>
                 <status>0x99</status>
                 <midino>0x67</midino>
                 <options>
@@ -2679,7 +2683,7 @@
             <!-- BEATLOOP Mode Pads -->
             <output>
                 <group>[Channel1]</group>
-                <key>beatloop_0.25_enabled</key>
+                <key>beatloop_pad1_enabled</key>
                 <status>0x97</status>
                 <midino>0x60</midino>
                 <on>0x7F</on>
@@ -2687,7 +2691,7 @@
             </output>
             <output>
                 <group>[Channel2]</group>
-                <key>beatloop_0.25_enabled</key>
+                <key>beatloop_pad1_enabled</key>
                 <status>0x99</status>
                 <midino>0x60</midino>
                 <on>0x7F</on>
@@ -2695,7 +2699,7 @@
             </output>
             <output>
                 <group>[Channel1]</group>
-                <key>beatloop_0.5_enabled</key>
+                <key>beatloop_pad2_enabled</key>
                 <status>0x97</status>
                 <midino>0x61</midino>
                 <on>0x7F</on>
@@ -2703,7 +2707,7 @@
             </output>
             <output>
                 <group>[Channel2]</group>
-                <key>beatloop_0.5_enabled</key>
+                <key>beatloop_pad2_enabled</key>
                 <status>0x99</status>
                 <midino>0x61</midino>
                 <on>0x7F</on>
@@ -2711,7 +2715,7 @@
             </output>
             <output>
                 <group>[Channel1]</group>
-                <key>beatloop_1_enabled</key>
+                <key>beatloop_pad3_enabled</key>
                 <status>0x97</status>
                 <midino>0x62</midino>
                 <on>0x7F</on>
@@ -2719,7 +2723,7 @@
             </output>
             <output>
                 <group>[Channel2]</group>
-                <key>beatloop_1_enabled</key>
+                <key>beatloop_pad3_enabled</key>
                 <status>0x99</status>
                 <midino>0x62</midino>
                 <on>0x7F</on>
@@ -2727,7 +2731,7 @@
             </output>
             <output>
                 <group>[Channel1]</group>
-                <key>beatloop_2_enabled</key>
+                <key>beatloop_pad4_enabled</key>
                 <status>0x97</status>
                 <midino>0x63</midino>
                 <on>0x7F</on>
@@ -2735,7 +2739,7 @@
             </output>
             <output>
                 <group>[Channel2]</group>
-                <key>beatloop_2_enabled</key>
+                <key>beatloop_pad4_enabled</key>
                 <status>0x99</status>
                 <midino>0x63</midino>
                 <on>0x7F</on>
@@ -2743,7 +2747,7 @@
             </output>
             <output>
                 <group>[Channel1]</group>
-                <key>beatloop_4_enabled</key>
+                <key>beatloop_pad5_enabled</key>
                 <status>0x97</status>
                 <midino>0x64</midino>
                 <on>0x7F</on>
@@ -2751,7 +2755,7 @@
             </output>
             <output>
                 <group>[Channel2]</group>
-                <key>beatloop_4_enabled</key>
+                <key>beatloop_pad5_enabled</key>
                 <status>0x99</status>
                 <midino>0x64</midino>
                 <on>0x7F</on>
@@ -2759,7 +2763,7 @@
             </output>
             <output>
                 <group>[Channel1]</group>
-                <key>beatloop_8_enabled</key>
+                <key>beatloop_pad6_enabled</key>
                 <status>0x97</status>
                 <midino>0x65</midino>
                 <on>0x7F</on>
@@ -2767,7 +2771,7 @@
             </output>
             <output>
                 <group>[Channel2]</group>
-                <key>beatloop_8_enabled</key>
+                <key>beatloop_pad6_enabled</key>
                 <status>0x99</status>
                 <midino>0x65</midino>
                 <on>0x7F</on>
@@ -2775,7 +2779,7 @@
             </output>
             <output>
                 <group>[Channel1]</group>
-                <key>beatloop_16_enabled</key>
+                <key>beatloop_pad7_enabled</key>
                 <status>0x97</status>
                 <midino>0x66</midino>
                 <on>0x7F</on>
@@ -2783,7 +2787,7 @@
             </output>
             <output>
                 <group>[Channel2]</group>
-                <key>beatloop_16_enabled</key>
+                <key>beatloop_pad7_enabled</key>
                 <status>0x99</status>
                 <midino>0x66</midino>
                 <on>0x7F</on>
@@ -2791,7 +2795,7 @@
             </output>
             <output>
                 <group>[Channel1]</group>
-                <key>beatloop_32_enabled</key>
+                <key>beatloop_pad8_enabled</key>
                 <status>0x97</status>
                 <midino>0x67</midino>
                 <on>0x7F</on>
@@ -2799,7 +2803,7 @@
             </output>
             <output>
                 <group>[Channel2]</group>
-                <key>beatloop_32_enabled</key>
+                <key>beatloop_pad8_enabled</key>
                 <status>0x99</status>
                 <midino>0x67</midino>
                 <on>0x7F</on>
@@ -2811,7 +2815,7 @@
             -->
             <output>
                 <group>[Channel1]</group>
-                <key>beatloop_0.25_enabled</key>
+                <key>beatloop_pad1_enabled</key>
                 <status>0x98</status>
                 <midino>0x60</midino>
                 <on>0x7F</on>
@@ -2819,7 +2823,7 @@
             </output>
             <output>
                 <group>[Channel2]</group>
-                <key>beatloop_0.25_enabled</key>
+                <key>beatloop_pad1_enabled</key>
                 <status>0x9A</status>
                 <midino>0x60</midino>
                 <on>0x7F</on>
@@ -2827,7 +2831,7 @@
             </output>
             <output>
                 <group>[Channel1]</group>
-                <key>beatloop_0.5_enabled</key>
+                <key>beatloop_pad2_enabled</key>
                 <status>0x98</status>
                 <midino>0x61</midino>
                 <on>0x7F</on>
@@ -2835,7 +2839,7 @@
             </output>
             <output>
                 <group>[Channel2]</group>
-                <key>beatloop_0.5_enabled</key>
+                <key>beatloop_pad2_enabled</key>
                 <status>0x9A</status>
                 <midino>0x61</midino>
                 <on>0x7F</on>
@@ -2843,7 +2847,7 @@
             </output>
             <output>
                 <group>[Channel1]</group>
-                <key>beatloop_1_enabled</key>
+                <key>beatloop_pad3_enabled</key>
                 <status>0x98</status>
                 <midino>0x62</midino>
                 <on>0x7F</on>
@@ -2851,7 +2855,7 @@
             </output>
             <output>
                 <group>[Channel2]</group>
-                <key>beatloop_1_enabled</key>
+                <key>beatloop_pad3_enabled</key>
                 <status>0x9A</status>
                 <midino>0x62</midino>
                 <on>0x7F</on>
@@ -2859,7 +2863,7 @@
             </output>
             <output>
                 <group>[Channel1]</group>
-                <key>beatloop_2_enabled</key>
+                <key>beatloop_pad4_enabled</key>
                 <status>0x98</status>
                 <midino>0x63</midino>
                 <on>0x7F</on>
@@ -2867,7 +2871,7 @@
             </output>
             <output>
                 <group>[Channel2]</group>
-                <key>beatloop_2_enabled</key>
+                <key>beatloop_pad4_enabled</key>
                 <status>0x9A</status>
                 <midino>0x63</midino>
                 <on>0x7F</on>
@@ -2875,7 +2879,7 @@
             </output>
             <output>
                 <group>[Channel1]</group>
-                <key>beatloop_4_enabled</key>
+                <key>beatloop_pad5_enabled</key>
                 <status>0x98</status>
                 <midino>0x64</midino>
                 <on>0x7F</on>
@@ -2883,7 +2887,7 @@
             </output>
             <output>
                 <group>[Channel2]</group>
-                <key>beatloop_4_enabled</key>
+                <key>beatloop_pad5_enabled</key>
                 <status>0x9A</status>
                 <midino>0x64</midino>
                 <on>0x7F</on>
@@ -2891,7 +2895,7 @@
             </output>
             <output>
                 <group>[Channel1]</group>
-                <key>beatloop_8_enabled</key>
+                <key>beatloop_pad6_enabled</key>
                 <status>0x98</status>
                 <midino>0x65</midino>
                 <on>0x7F</on>
@@ -2899,7 +2903,7 @@
             </output>
             <output>
                 <group>[Channel2]</group>
-                <key>beatloop_8_enabled</key>
+                <key>beatloop_pad6_enabled</key>
                 <status>0x9A</status>
                 <midino>0x65</midino>
                 <on>0x7F</on>
@@ -2907,7 +2911,7 @@
             </output>
             <output>
                 <group>[Channel1]</group>
-                <key>beatloop_16_enabled</key>
+                <key>beatloop_pad7_enabled</key>
                 <status>0x98</status>
                 <midino>0x66</midino>
                 <on>0x7F</on>
@@ -2915,7 +2919,7 @@
             </output>
             <output>
                 <group>[Channel2]</group>
-                <key>beatloop_16_enabled</key>
+                <key>beatloop_pad7_enabled</key>
                 <status>0x9A</status>
                 <midino>0x66</midino>
                 <on>0x7F</on>
@@ -2923,7 +2927,7 @@
             </output>
             <output>
                 <group>[Channel1]</group>
-                <key>beatloop_32_enabled</key>
+                <key>beatloop_pad8_enabled</key>
                 <status>0x98</status>
                 <midino>0x67</midino>
                 <on>0x7F</on>
@@ -2931,7 +2935,7 @@
             </output>
             <output>
                 <group>[Channel2]</group>
-                <key>beatloop_32_enabled</key>
+                <key>beatloop_pad8_enabled</key>
                 <status>0x9A</status>
                 <midino>0x67</midino>
                 <on>0x7F</on>

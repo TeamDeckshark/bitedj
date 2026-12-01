@@ -9,6 +9,10 @@ only three files, and every one of them must show up:
 
   Set  -> Opener (1), Anthem (2), Anthem (5), Closer (3), Anthem (6)
 
+`--fixture annotated` writes annotated.pdb for the annotated_cues scenario: one
+track, "Annotated", in a "Cues" playlist, whose analyze path names the ANLZ
+file carrying its commented cues (../../anlz/annotated_cues.DAT on the stick).
+
 `--tracks N` instead writes N distinct tracks (with an all-tracks "Big" playlist
 and a 50-track "Short" one) for measuring how a large stick loads; nothing
 holds the audio, which the library list does not need.
@@ -89,6 +93,7 @@ def track_row(t):
         1, 3)
     strings = [""] * 21
     strings[10] = "2026-10-01"
+    strings[14] = t.get("anlz", "")
     strings[17] = t["title"]
     strings[19] = t["path"].rsplit("/", 1)[-1]
     strings[20] = t["path"]
@@ -207,6 +212,14 @@ def duplicates_fixture():
     return tracks, [(1, "Set", [1, 5, 3, 6, 2])]
 
 
+def annotated_fixture():
+    tracks = [
+        dict(track(1, "Annotated", "Kalo", "/Contents/Kalo/Cues/Annotated.wav", "8A", 90),
+             anlz="/PIONEER/USBANLZ/P000/00000001/ANLZ0000.DAT", duration=30),
+    ]
+    return tracks, [(1, "Cues", [1])]
+
+
 def large_fixture(count):
     tracks = [
         track(n, "Track %05d" % n, "Artist %03d" % (n % 211),
@@ -222,9 +235,17 @@ def large_fixture(count):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--tracks", type=int, help="write N distinct tracks instead")
-    parser.add_argument("--out", default="export.pdb")
+    parser.add_argument("--fixture", choices=["duplicates", "annotated"], default="duplicates")
+    parser.add_argument("--out")
     args = parser.parse_args()
-    tracks, playlists = large_fixture(args.tracks) if args.tracks else duplicates_fixture()
+    if args.tracks:
+        tracks, playlists = large_fixture(args.tracks)
+    elif args.fixture == "annotated":
+        tracks, playlists = annotated_fixture()
+    else:
+        tracks, playlists = duplicates_fixture()
+    if not args.out:
+        args.out = "annotated.pdb" if args.fixture == "annotated" else "export.pdb"
     write_pdb(args.out, build(tracks, playlists))
 
 

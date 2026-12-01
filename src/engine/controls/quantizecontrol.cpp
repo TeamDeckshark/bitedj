@@ -10,7 +10,8 @@
 QuantizeControl::QuantizeControl(const QString& group,
         UserSettingsPointer pConfig)
         : EngineControl(group, pConfig) {
-    m_pCOQuantizeEnabled = new ControlPushButton(ConfigKey(group, "quantize"), true, 1.0);
+    // Bite DJ: not persisted (see isSessionOnlyConfigKey); on at every boot.
+    m_pCOQuantizeEnabled = new ControlPushButton(ConfigKey(group, "quantize"), false, 1.0);
     m_pCOQuantizeEnabled->setButtonMode(ControlPushButton::TOGGLE);
     m_pCONextBeat = new ControlObject(ConfigKey(group, "beat_next"));
     m_pCONextBeat->setKbdRepeatable(true);

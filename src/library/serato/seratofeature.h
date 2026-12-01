@@ -13,6 +13,7 @@
 
 #include <QFuture>
 #include <QFutureWatcher>
+#include <QPersistentModelIndex>
 #include <QTimer>
 #include <memory>
 #include <vector>
@@ -49,6 +50,9 @@ class SeratoFeature : public BaseExternalLibraryFeature {
     void refreshLibraryModels();
     void onSeratoDatabasesFound();
     void onTracksFound();
+    // Bite DJ: puts the loading spinner on the database row being parsed in
+    // the foreground (an invalid index clears it).
+    void markForegroundParse(const QModelIndex& index);
     // Bite DJ: connected to Library::mountEjected. Removes the sidebar
     // database whose mount path matches `mountPoint` the instant the drive
     // is unmounted, so a dead volume can't be tapped in the window before
@@ -96,6 +100,9 @@ class SeratoFeature : public BaseExternalLibraryFeature {
     QFuture<QList<TreeItem*>> m_databasesFuture;
     QFutureWatcher<QString> m_tracksFutureWatcher;
     QFuture<QString> m_tracksFuture;
+    // Bite DJ: the database row whose foreground parse is running, which
+    // shows the loading spinner until onTracksFound().
+    QPersistentModelIndex m_foregroundParseIndex;
     QString m_title;
 
     // Background polling: surfaces newly-inserted USB drives with Serato

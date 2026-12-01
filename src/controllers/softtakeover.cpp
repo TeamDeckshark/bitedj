@@ -76,6 +76,14 @@ void SoftTakeoverCtrl::ignoreNext(ControlObject* control) {
     pSt->ignoreNext();
 }
 
+void SoftTakeoverCtrl::ignoreNextIf(const std::function<bool(const ConfigKey&)>& predicate) {
+    for (auto it = m_softTakeoverHash.constBegin(); it != m_softTakeoverHash.constEnd(); ++it) {
+        if (predicate(it.key()->getKey())) {
+            it.value()->ignoreNext();
+        }
+    }
+}
+
 SoftTakeover::SoftTakeover()
     : m_prevParameter(0),
       m_dThreshold(kDefaultTakeoverThreshold) {

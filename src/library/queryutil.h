@@ -4,6 +4,7 @@
 #include <QSqlDriver>
 #include <QSqlError>
 #include <QSqlField>
+#include <QThread>
 #include <QtDebug>
 
 
@@ -71,6 +72,65 @@ class ScopedTransaction {
   private:
     QSqlDatabase m_database;
     bool m_active;
+};
+
+// Bite DJ: the write transaction of a drive import (RekordboxFeature's
+// parseDeviceDB, SeratoFeature's parseDatabase), committed and reopened every
+// kRowsPerBatch rows.
+//
+// The library database is in memory (MixxxDb), where no reader can start
+// while a write transaction is open. One transaction around a whole drive --
+// 20,000 tracks and their playlist entries took 0.2 s on a desktop, i.e.
+// seconds on the Pi -- held the GUI thread's every library read (opening a
+// playlist, a search, a track load looking up its row) for that long.
+// Measured on a desktop against a reader every 20 ms, 100,000 rows in one
+// transaction made a read wait 178 ms; in batches no read waited more than
+// 4 ms. A batch is about 1.5 ms of inserts on a desktop, so on the order of
+// 15 ms on the Pi: the most a read waits.
+//
+// Between two batches the lock is left free for kBatchGapMs, so a connection
+// waiting on it gets in: the in-memory database's busy handler retries every
+// millisecond (memDbBusyHandler in dbconnection.cpp), and without a pause the
+// importer would take the lock back microseconds after each commit and win
+// nearly every race. 100,000 rows are about 200 batches, so this adds about
+// 0.4 s to a parse that runs on a low-priority worker.
+//
+// Call beforeRow() before each unit that must not be split -- a track with
+// its entry in the all-tracks playlist, a playlist entry, a playlist's own
+// row. A drive being parsed is not reachable from the sidebar until its parse
+// has finished (a background parse stages it, a foreground one shows it as
+// loading), so nothing can browse the rows of a drive that is half written.
+class BatchedTransaction {
+  public:
+    static constexpr int kRowsPerBatch = 512;
+    static constexpr unsigned long kBatchGapMs = 2;
+
+    explicit BatchedTransaction(const QSqlDatabase& database)
+            : m_transaction(database) {
+    }
+
+    /// Call before writing a row; ends the batch when it is full.
+    void beforeRow() {
+        if (++m_rows <= kRowsPerBatch) {
+            return;
+        }
+        m_rows = 1;
+        if (m_transaction.active()) {
+            m_transaction.commit();
+        }
+        QThread::msleep(kBatchGapMs);
+        m_transaction.transaction();
+    }
+
+    void commit() {
+        if (m_transaction.active()) {
+            m_transaction.commit();
+        }
+    }
+
+  private:
+    ScopedTransaction m_transaction;
+    int m_rows = 0;
 };
 
 class FieldEscaper final {

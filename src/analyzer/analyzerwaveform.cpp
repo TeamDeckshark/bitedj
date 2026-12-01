@@ -2,6 +2,7 @@
 
 #include "analyzer/analyzertrack.h"
 #include "engine/filters/enginefilterbessel4.h"
+#include "library/rekordbox/rekordboxwaveform.h"
 #include "track/track.h"
 #include "util/logger.h"
 #include "waveform/waveformfactory.h"
@@ -278,6 +279,11 @@ void AnalyzerWaveform::cleanup() {
 }
 
 void AnalyzerWaveform::storeResults(TrackPointer tio) {
+    // Bite DJ: the DJ may have switched the track to rekordbox's analysis
+    // while this ran. Rekordbox's waveform then stays on the track, and this
+    // one only goes to the drive's cache, for a switch back.
+    const bool keepRekordbox = RekordboxWaveform::isRekordbox(tio->getWaveform());
+
     // Force completion to waveform size
     if (m_waveform) {
         m_waveform->setSaveState(Waveform::SaveState::SavePending);
@@ -285,7 +291,9 @@ void AnalyzerWaveform::storeResults(TrackPointer tio) {
         m_waveform->setVersion(WaveformFactory::currentWaveformVersion());
         m_waveform->setDescription(WaveformFactory::currentWaveformDescription());
     }
-    tio->setWaveform(m_waveform);
+    if (!keepRekordbox) {
+        tio->setWaveform(m_waveform);
+    }
 
     // Force completion to waveform size
     if (m_waveformSummary) {
@@ -294,7 +302,9 @@ void AnalyzerWaveform::storeResults(TrackPointer tio) {
         m_waveformSummary->setVersion(WaveformFactory::currentWaveformSummaryVersion());
         m_waveformSummary->setDescription(WaveformFactory::currentWaveformSummaryDescription());
     }
-    tio->setWaveformSummary(m_waveformSummary);
+    if (!keepRekordbox) {
+        tio->setWaveformSummary(m_waveformSummary);
+    }
 
 #ifdef TEST_HEAT_MAP
     test_heatMap->save("heatMap.png");

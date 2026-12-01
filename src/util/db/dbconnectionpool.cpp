@@ -57,6 +57,15 @@ DbConnectionPool::DbConnectionPool(
         const QString& connectionName)
     : m_prototypeConnection(params, connectionName),
       m_connectionCounter(0) {
+    // Bite DJ: the prototype is otherwise only ever cloned, never opened.
+    // Opened here it holds an in-memory database for as long as the pool
+    // exists (see DbConnection::Params::keepAlive). It is never queried, so
+    // its thread affinity (the creating one) does not matter.
+    if (params.keepAlive && !m_prototypeConnection.open()) {
+        kLogger.critical()
+                << "Failed to open the database connection that keeps it alive"
+                << m_prototypeConnection;
+    }
 }
 
 } // namespace mixxx

@@ -12,6 +12,7 @@ class ControllerScriptEngineLegacy;
 class ControlObjectScript;
 class ScriptConnection;
 class ConfigKey;
+class ControlProxy;
 
 /// ControllerScriptInterfaceLegacy is the legacy API for controller scripts to interact
 /// with Mixxx. It is inserted into the JS environment as the "engine" object.
@@ -78,7 +79,29 @@ class ControllerScriptInterfaceLegacy : public QObject {
     /// Handler for timers that scripts set.
     virtual void timerEvent(QTimerEvent* event);
 
+  private slots:
+    /// Bite DJ: [BiteDJ],deck_layer changed (see DeckLayer). Moves the
+    /// script's connections on [Channel1] / [Channel2] to the decks they now
+    /// mean and repaints them, and lets go of a wheel held across the switch.
+    void slotDeckLayerChanged(double value);
+
   private:
+    /// Bite DJ: the ControlObjectScript for a key as a *mapping* names it, i.e.
+    /// after the deck-layer remap. Every engine.* entry point taking a
+    /// group/name pair goes through this; getControlObjectScript() itself
+    /// takes physical keys, which is what the scratch internals hold.
+    ControlObjectScript* getVirtualControlObjectScript(
+            const QString& group, const QString& name);
+    /// Bite DJ: the 1-based deck an engine.scratch*/brake/softStart deck
+    /// number means under the current deck layer.
+    int physicalDeck(int deck) const;
+    /// Bite DJ: a scratch whose wheel is still touched (no run-out running).
+    bool isPlatterHeld(int deck) const;
+    void scratchDisablePhysical(int deck, bool ramp);
+
+    ControlProxy* m_pDeckLayer = nullptr;
+    int m_deckLayer = 0;
+
     QJSValue makeConnectionInternal(const QString& group,
             const QString& name,
             const QJSValue& callback,

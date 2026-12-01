@@ -2784,6 +2784,12 @@ void WTrackMenu::clearTrackSelection() {
 }
 
 bool WTrackMenu::featureIsEnabled(Feature flag) const {
+    // Bite DJ: Playlists, Crates and Auto DJ are not in the sidebar (see
+    // PlaylistFeature::isSidebarVisibleByDefault), so the menu does not offer
+    // to add a track to them either.
+    if (flag == Feature::AutoDJ || flag == Feature::Playlist || flag == Feature::Crate) {
+        return false;
+    }
     bool optionIsSelected = m_eActiveFeatures.testFlag(flag);
     if (!optionIsSelected) {
         return false;

@@ -1,0 +1,154 @@
+<!DOCTYPE template>
+<!--
+  Description:
+    The loop or jump drawer for one deck: a header (which deck, which pads,
+    reset, close) over the eight pad slots in the controller's own 4x2
+    layout, each labelled with the amount it acts on and carrying arrows to
+    step that amount. Instantiated per deck and per kind by cuepanel.xml.
+
+    The pads write the same pad-slot controls the controller mappings bind
+    (beatloop_padN_* / beatjump_padN_activate), so a pad here and the pad
+    under the DJ's finger are one and the same: retune one and the other
+    follows. Amounts are saved to mixxx.cfg as they change.
+  Variables:
+    channel: deck number.
+    kind:    loop | jump.
+    title:   header text (Loop / Jump).
+-->
+<Template>
+  <WidgetGroup>
+    <ObjectName>CuePanel_Page</ObjectName>
+    <Layout>vertical</Layout>
+    <SizePolicy>me,me</SizePolicy>
+    <Children>
+
+      <WidgetGroup>
+        <ObjectName>CuePanel_Header</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>0me,30f</Size>
+        <Children>
+          <Label>
+            <ObjectName>CuePanel_DeckLabel</ObjectName>
+            <Text>Deck <Variable name="channel"/></Text>
+            <Size>80f,30f</Size>
+          </Label>
+
+          <Label>
+            <ObjectName>PadPanel_Title</ObjectName>
+            <Text><Variable name="title"/></Text>
+            <SizePolicy>me,f</SizePolicy>
+          </Label>
+
+          <!-- Back to the amounts the mappings ship with. Orange while any
+               pad has been retuned away from them. -->
+          <PushButton>
+            <ObjectName>PadPanel_Reset</ObjectName>
+            <Size>64f,30f</Size>
+            <NumberStates>1</NumberStates>
+            <State>
+              <Number>0</Number>
+              <Text>Reset</Text>
+            </State>
+            <Connection>
+              <ConfigKey>[Channel<Variable name="channel"/>],beat<Variable name="kind"/>_pads_reset</ConfigKey>
+            </Connection>
+            <Connection>
+              <ConfigKey>[Channel<Variable name="channel"/>],beat<Variable name="kind"/>_pads_customized</ConfigKey>
+              <BindProperty>customized</BindProperty>
+            </Connection>
+          </PushButton>
+
+          <PushButton>
+            <ObjectName>CuePanel_Close</ObjectName>
+            <Size>44f,30f</Size>
+            <NumberStates>2</NumberStates>
+            <State>
+              <Number>0</Number>
+              <Text>&#10005;</Text>
+            </State>
+            <State>
+              <Number>1</Number>
+              <Text>&#10005;</Text>
+            </State>
+            <LeftClickIsPushButton>true</LeftClickIsPushButton>
+            <Connection>
+              <ConfigKey>[Skin],cue_close</ConfigKey>
+              <EmitOnDownPress>true</EmitOnDownPress>
+            </Connection>
+          </PushButton>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup>
+        <ObjectName>CuePanel_Grid</ObjectName>
+        <Layout>vertical</Layout>
+        <SizePolicy>me,me</SizePolicy>
+        <Children>
+          <WidgetGroup>
+            <ObjectName>CuePanel_Row</ObjectName>
+            <Layout>horizontal</Layout>
+            <Size>0me,56f</Size>
+            <Children>
+              <Template src="skin:templates/beat_pad.xml">
+                <SetVariable name="channel"><Variable name="channel"/></SetVariable>
+                <SetVariable name="kind"><Variable name="kind"/></SetVariable>
+                <SetVariable name="pad">1</SetVariable>
+                <SetVariable name="action">roll</SetVariable>
+              </Template>
+              <Template src="skin:templates/beat_pad.xml">
+                <SetVariable name="channel"><Variable name="channel"/></SetVariable>
+                <SetVariable name="kind"><Variable name="kind"/></SetVariable>
+                <SetVariable name="pad">2</SetVariable>
+                <SetVariable name="action">roll</SetVariable>
+              </Template>
+              <Template src="skin:templates/beat_pad.xml">
+                <SetVariable name="channel"><Variable name="channel"/></SetVariable>
+                <SetVariable name="kind"><Variable name="kind"/></SetVariable>
+                <SetVariable name="pad">3</SetVariable>
+                <SetVariable name="action">roll</SetVariable>
+              </Template>
+              <Template src="skin:templates/beat_pad.xml">
+                <SetVariable name="channel"><Variable name="channel"/></SetVariable>
+                <SetVariable name="kind"><Variable name="kind"/></SetVariable>
+                <SetVariable name="pad">4</SetVariable>
+                <SetVariable name="action">roll</SetVariable>
+              </Template>
+            </Children>
+          </WidgetGroup>
+          <WidgetGroup>
+            <ObjectName>CuePanel_Row</ObjectName>
+            <Layout>horizontal</Layout>
+            <Size>0me,56f</Size>
+            <Children>
+              <Template src="skin:templates/beat_pad.xml">
+                <SetVariable name="channel"><Variable name="channel"/></SetVariable>
+                <SetVariable name="kind"><Variable name="kind"/></SetVariable>
+                <SetVariable name="pad">5</SetVariable>
+                <SetVariable name="action">toggle</SetVariable>
+              </Template>
+              <Template src="skin:templates/beat_pad.xml">
+                <SetVariable name="channel"><Variable name="channel"/></SetVariable>
+                <SetVariable name="kind"><Variable name="kind"/></SetVariable>
+                <SetVariable name="pad">6</SetVariable>
+                <SetVariable name="action">toggle</SetVariable>
+              </Template>
+              <Template src="skin:templates/beat_pad.xml">
+                <SetVariable name="channel"><Variable name="channel"/></SetVariable>
+                <SetVariable name="kind"><Variable name="kind"/></SetVariable>
+                <SetVariable name="pad">7</SetVariable>
+                <SetVariable name="action">toggle</SetVariable>
+              </Template>
+              <Template src="skin:templates/beat_pad.xml">
+                <SetVariable name="channel"><Variable name="channel"/></SetVariable>
+                <SetVariable name="kind"><Variable name="kind"/></SetVariable>
+                <SetVariable name="pad">8</SetVariable>
+                <SetVariable name="action">toggle</SetVariable>
+              </Template>
+            </Children>
+          </WidgetGroup>
+        </Children>
+      </WidgetGroup>
+
+    </Children>
+  </WidgetGroup>
+</Template>

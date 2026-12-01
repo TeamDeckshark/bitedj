@@ -14,6 +14,7 @@
 #include "library/browse/browsefeature.h"
 #include "library/dao/analysisdao.h"
 #include "library/dao/fsanalysiscache.h"
+#include "library/dao/fsanalysiswriter.h"
 #include "library/dao/fscueoverridestore.h"
 #include "library/dao/fsmetaoverridestore.h"
 #include "library/queryutil.h"
@@ -1033,6 +1034,9 @@ void Library::slotClearCachedWaveforms(double value) {
     if (SystemSettings* pSystemSettings = SystemSettings::tryInstance()) {
         const QStringList mountPoints = pSystemSettings->usbMountPoints();
         for (const QString& mountPoint : mountPoints) {
+            // A save still queued for the drive would otherwise land after the
+            // wipe and bring back the analysis that was just cleared.
+            FsAnalysisWriter::flushFilesystem(mountPoint);
             if (FsAnalysisCache::clearFilesystemCache(mountPoint)) {
                 ++clearedDrives;
             } else {

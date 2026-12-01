@@ -37,6 +37,13 @@ class SetlogFeature : public BasePlaylistFeature {
             UserSettingsPointer pConfig);
     virtual ~SetlogFeature();
 
+    // Bite DJ: not in the sidebar while no USB drive is mounted; every
+    // session lives on a drive. constructChildModel() follows the drives from
+    // here on.
+    bool isSidebarVisibleByDefault() const override {
+        return !m_usbMountPoints.isEmpty();
+    }
+
     QVariant title() override;
 
     void bindLibraryWidget(WLibrary* libraryWidget,

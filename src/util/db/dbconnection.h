@@ -29,6 +29,10 @@ class DbConnection final {
         QString filePath;
         QString userName;
         QString password;
+        // Bite DJ: keep one connection open for the pool's lifetime. An
+        // in-memory database exists only while some connection has it open,
+        // and the pool's per-thread connections come and go with their threads.
+        bool keepAlive = false;
     };
 
     // All constructors are reserved for DbConnectionPool!!

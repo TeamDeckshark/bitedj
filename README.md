@@ -22,6 +22,12 @@ Bite DJ targets a fixed-function, embedded, linux-based, touchscreen-driven DJ u
 
 The sections below describe the fork as a whole. In brief, by release:
 
+- **1.0-6** — four decks on a two-deck controller with per-side deck buttons, vertical
+  waveforms, Loop / Jump pad drawers with retunable amounts, annotated cue comments,
+  rekordbox's own waveforms revealed as the track loads, sub-pixel waveform scrolling, Settings → System → Reset, an in-memory library
+  database and session-only settings to spare the internal storage, drive analysis
+  writes and Rekordbox / Serato imports off the GUI's critical path, loaded tracks
+  kept whole in the page cache, and the master EQ shelf NaN fixed.
 - **1.0-5** — upstream 2.5.7 fixes, non-blocking USB History (time-sliced imports
   that adopt the drive's analysis), selection kept by location on re-sort, MIDI
   controller auto-reconnect, FLX4 crossfader soft takeover, RELOOP/EXIT 4 beat
@@ -96,7 +102,10 @@ The sections below describe the fork as a whole. In brief, by release:
 
 - Native CPU pinning and `rtprio` support (`src/util/rtscheduling`); the main thread
   now runs with real-time priority. Note that plain `QThread::start()` inherits the
-  RT policy, so worker threads must pass an explicit priority.
+  RT policy, so worker threads must pass an explicit priority. Since 1.0-6 the main
+  thread sits at `SCHED_FIFO` 47, and the waveform frame clock (`VSyncThread`) runs
+  at `SCHED_FIFO` 49 so its wake-ups no longer slip behind other work.
+  `rtscheduling.h` documents the whole ladder.
 - The two hops between the audio callback and the disk run at real `SCHED_FIFO`
   priorities; analysis is demoted to `SCHED_BATCH`/nice 19 with the weakest
   best-effort I/O priority. (QThread priorities are no-ops under `SCHED_OTHER`,
@@ -127,11 +136,26 @@ The sections below describe the fork as a whole. In brief, by release:
   callback no longer blocks on Qt's queued-signal mutexes (seen as a 10 ms+ stall
   and an output underflow). Controls opt in with
   `ControlObject::enableDeferredNotify()`; `playposition` is the only one.
-- **`EngineCallbackProfiler`** logs callbacks that put the output at risk (late
-  start, long run, underflow, major fault) with the time split into engine, copy and
-  write, page faults and context switches, every 5 s from the main thread. In debug
-  mode a watcher samples the engine thread's state and stack when a callback runs
-  past 3 ms.
+- **`EngineCallbackProfiler`** logs callbacks that put the output at risk with the
+  time split into engine, copy and write, page faults and context switches, every 5 s
+  from the main thread. Since 1.0-6 "at risk" means a late start, less than 1.5
+  periods queued at the start, less than one period left at the return, an underflow,
+  or a major fault. A callback that only ran long is counted, and the summary carries
+  both counts, logged with the next callback at risk or once a minute. With four
+  decks the old rule wrote tens of thousands of lines per hour. In debug mode a
+  watcher samples the engine thread's state and stack once a callback has run into
+  the last period of audio queued when it started (at least 3 ms, one period when the
+  queue is unknown), and again 7 ms later.
+- A deck's linear, SoundTouch and RubberBand scalers are sized from
+  `[App],samplerate` when the deck is built, not inside the audio callback on its
+  first load. That allocation cost 12–24 ms and made every deck's first load underrun.
+- **`TrackPageCache`**: a file loaded in a deck is read whole into the page cache at
+  load, on a background thread at the lowest best-effort I/O priority, and kept until
+  the last deck unloads it, so cues, loops and seeks never go back to the stick. Files
+  only the analyzer reads are dropped (`POSIX_FADV_DONTNEED`) every 10 s and on
+  release, which stops them crowding graphics memory and stalling the GUI for seconds.
+- The waveform logs "Waveform frame pacing:" every 10 s when frames start more than
+  half an interval late.
 - **ReplayGain is off** — both the analysis and the gain, whatever `mixxx.cfg` says.
   Measuring it read the whole file off the stick at load and drove the shared USB
   host into xruns. Tracks play at their mastered level, adjusted by trim.
@@ -140,7 +164,7 @@ The sections below describe the fork as a whole. In brief, by release:
 - Analysis workers stop and wait at shutdown instead of being killed, so results
   being written are not lost (cancel-on-eject is kept).
 - The macOS theme-switch re-polish is compiled for macOS only, so the GUI thread does
-  not pay for it on the Pi.
+  not pay for it on the target hardware.
 - **`GuiStallWatchdog`** logs what the GUI thread is stuck in once it stalls for 1 s:
   state, wchan, the current syscall and its file, the kernel stack, and one
   user-space stack per stall (module+offset for `addr2line`). The end of the stall
@@ -211,6 +235,12 @@ The sections below describe the fork as a whole. In brief, by release:
   so the keyboard hides (Enter is left alone in multi-line editors).
 - The FX / KEY / GRID panel is pinned at 224 px, so the waveforms beside it no longer
   jump on each tab switch.
+- Quantize and keylock buttons have no border. While on they are filled with the
+  full-strength icon; while off they are unfilled with a dimmed icon.
+- `<RepaintOn>[Group],item</RepaintOn>` on a WidgetGroup repaints the group and every
+  child once that control changes. The top bar uses it for `[BiteDJ],four_decks`.
+- The Overview page's bottom row (deck strips and drawers) is a fixed 150 px, so
+  opening or closing a drawer no longer moves the page.
 - Fixed white-background artifacts when changing pages, and the white waveform flash
   on tab switch (the GL window container's autofill palette before first buffer swap).
 
@@ -231,11 +261,14 @@ into the skin as dedicated pages backed by new settings objects
   apply freezes are dropped. Rescan and Apply are greyed out while any deck is
   playing, to prevent audio dropouts.
 - **General** page: **On Air** setting (`[BiteDJ],load_into_playing`) — Allow | Warn
-  | Block — for loading onto a playing deck (see Decks). Deck 1/2 crossfader
-  assignment is a single Xfader row with two tap-to-cycle A / THRU / B buttons.
+  | Block — for loading onto a playing deck (see Decks). Deck crossfader
+  assignment is a single Xfader row with tap-to-cycle A / THRU / B buttons.
   **Wave Follows** has EQ and Trim chips (EQ replaces the old Apply Waveform EQ
   row); with Trim off (`[Waveform],apply_trim_to_waveform`) the scrolling waveform
-  is drawn at 1×, scaled to 70% so it stays inside the beat lines.
+  is drawn at 1×, scaled to 70% so it stays inside the beat lines. **Decks: 2 | 4**
+  (`[BiteDJ],four_decks`) adds decks 3 and 4 (see Decks), and **Wave Horz | Vert**
+  (`[BiteDJ],vertical_waveforms`) picks the Play page layout (see Waveforms). Key
+  reads CAMEL instead of CAMELOT, and the Played reset sits in the Clear row.
 - **EQ** settings page, later folded into a new top-level **Levels** page with knobs
   for booth, master and headphone levels. Master/Booth/Phones gains and the master
   graphic EQ go straight to `mixxx.cfg` (`[BiteDJ],master_gain`, `booth_gain`,
@@ -244,7 +277,10 @@ into the skin as dedicated pages backed by new settings objects
 - **EQ / Isolator mode** (`[BiteDJ],eq_mode`): one global choice of how a turned-down
   knob cuts. EQ bottoms out at a finite shelf; Isolator (the default) reaches silence
   at the stop. The curves cross at half travel. Honoured by the deck EQs, the master
-  graphic EQ and the waveform tint. The deck EQ parameter now uses a linear taper,
+  graphic EQ and the waveform tint. The master EQ's LOW and HIGH shelves are floored
+  at -40 dB, since the shelving design has no real solution below about -41 dB and
+  Isolator's -60 dB turned the main and booth output into NaN; the peaking bands keep
+  the full -60 dB. The deck EQ parameter now uses a linear taper,
   which also puts MIDI 64 exactly on the detent.
 - **Library** page fits the 480×420 panel: each column has one button that cycles
   OFF → XS → S → M → L (`[Library],column_size_<name>`); hiding the last visible
@@ -255,14 +291,39 @@ into the skin as dedicated pages backed by new settings objects
 - **USB** drive management page with per-drive eject, power off, a scrollbar, and a
   live-updating drive list. Devices view also gained a scrollbar.
 - **System** page with firmware release info and logging configuration.
+- **Reset** (factory reset) in the System page's footer, next to the version label.
+  It arms `[System],factory_reset_arm`, and the footer turns into "Reset All?" with
+  Confirm / Cancel, as Power does. Confirm (`[System],factory_reset`) writes
+  `/run/bitedj-factory-reset` and exits with code 0, so whatever relaunches Bite DJ
+  can do the wipe while Bite DJ is not running (it holds the database open and would
+  rewrite `mixxx.cfg` on exit). The read-only `[System],factory_reset_enabled` is 0
+  while any deck, sampler or preview deck plays or a recording runs; Reset and
+  Confirm follow it, the handler checks it again, and a pending question is dropped if
+  a deck starts.
 - Key notation, waveform style, tempo range percent, filtered-waveform EQ
   (`ApplyEqToWaveform`), vinyl brake, cue gating, and elapsed/remaining time mode
   are all now settable from the UI.
 - Clear-cache controls: clear cached waveforms, and fully clear all analysis data —
   including the analysis databases on attached USB drives.
-- Settings flush to disk after every UI change, with durable writes to `mixxx.cfg`.
+- Settings flush to disk after a UI change, with durable writes to `mixxx.cfg`. An
+  autosave runs 1 s after a change, and since 1.0-6 at least 5 s after the last one.
   Note that the autosave rewrites the whole file from memory, so a small set of keys
   (`usb_drive_path_*`) are treated as file-authoritative.
+- **Session-only keys** (`isSessionOnlyConfigKey`) are kept in memory and never
+  written: deck, sampler and preview deck `keylock`, `quantize` and `loop_anchor`;
+  `[InternalClock],bpm`; `[Recording]` `Directory`, `Path` and `CuePath`; and
+  `[SettingsTab],current`. Every boot starts with keylock on for the four decks (off
+  for samplers and the preview deck), quantize on, the clock at 124 BPM and
+  recordings unset. Lines that older releases left are ignored and dropped on the next
+  save.
+- **`effects.xml` autosaves.** It used to be written only on a clean exit, which an
+  appliance switched off at the wall never has. `EffectsManager` now compares the live
+  state with the file every 5 s and rewrites it only when they differ, via `QSaveFile`
+  with fsync and a directory fsync. FX unit mix, routing, focused effect and parameter
+  view are persistent controls.
+- At `--log-level debug`, `mixxx.cfg` and `effects.xml` saves log the keys and bytes
+  written, the write and fsync time, the spacing between saves, and the session-only
+  keys left out.
 - Empty audio output device is no longer persisted to `mixxx.cfg`.
 - Music library path is no longer requested at startup when unconfigured.
 
@@ -284,8 +345,17 @@ to live on the unit.
   filesystem cache is unloaded when its drive is ejected.
 - **Beat grids and detected keys live on the drive** in `FsAnalysisCache`, next to
   the waveforms. The home library table keeps only the BPM float and key text for
-  browsing and search, so `mixxxdb.sqlite` stays small enough to wipe on firmware
-  updates without losing analysis. Read-only drives skip the save quietly.
+  browsing and search, so the library database can be thrown away without losing
+  analysis. Read-only drives skip the save quietly.
+- **Drive analysis writes run off the GUI thread.** `TrackDAO`'s saves to a drive's
+  cache go to `FsAnalysisWriter` (`SCHED_BATCH` nice 19, best-effort I/O), which
+  coalesces them per track; until a save lands, `TrackDAO` and `RekordboxAnalysis`
+  read its beats and keys from the queue. A slow or failing stick used to freeze the
+  interface for tens of seconds. Eject (bounded at 10 s, and again in the unmount
+  retry loop), Library → Clear and shutdown flush it.
+- A drive's `analysis.sqlite` uses `journal_mode=WAL` (stored in the file, so set once
+  per drive): a commit is one append and one fsync on FAT, and readers no longer wait
+  for a writer. A write-protected drive opens with `immutable=1`.
 - New per-drive stores under `.bitedj/` on the stick: cue overrides
   (`FsCueOverrideStore`), track metadata/ratings (`FsMetaOverrideStore`), play history
   (`FsHistoryStore`), and sampler banks (`FsSamplerBankStore`), all on a shared
@@ -307,9 +377,21 @@ to live on the unit.
 - Importing a track **adopts the grid and key already stored on the drive** and only
   writes what the drive lacks. It no longer deletes another unit's analysis, which
   used to cost two synced FAT commits per track.
-- The library database runs in **WAL mode**, and Rekordbox and Serato scans read the
-  drive fully before opening their write transaction, so opening a playlist no
-  longer freezes the UI during a scan.
+- The library database is **kept in memory** (SQLite memdb, `file:/mixxxdb?vfs=memdb`,
+  shared by every connection in the process), never on the internal storage: it is
+  an index of what the drives hold. `DbConnection::Params::keepAlive` holds the
+  pool's prototype connection open so the database outlives per-thread connections.
+  Connections use `journal_mode=MEMORY`, `temp_store=MEMORY` and a busy handler that
+  retries every 1 ms. (1.0-1 through 1.0-5 kept it on disk in WAL mode.)
+- Playlists, Crates and Auto DJ would only ever live in that index, so they are
+  hidden from the sidebar and the track menu. **History is hidden while no USB drive
+  is mounted**, and shows as soon as a drive's sets appear.
+- Rekordbox and Serato scans read the drive fully before writing, and since 1.0-6
+  **import in batches** (`BatchedTransaction`, `library/queryutil.h`): a commit every
+  512 rows, only between whole tracks and whole playlist or crate entries, with the
+  lock left free for 2 ms between batches. A library read during an import waits
+  about 4 ms at most, where it used to wait out the whole import. A parse started by
+  tapping a device shows the loading spinner on its sidebar row.
 - Rekordbox/Serato sidebar entries are hidden while no matching USB device is mounted.
   Devices stay hidden until all of their playlists have loaded, and all playlists for
   a device appear at once.
@@ -370,6 +452,16 @@ to live on the unit.
 - A file imported into rekordbox more than once (several track IDs, one file) no
   longer loses its later copies or the playlist entries that name them; All Tracks
   lists it once. Playlist entries resolve through a track-ID → row-id hash.
+- **Rekordbox waveforms**: a track that plays with rekordbox's analysis shows the
+  scrolling waveform rekordbox drew (ANLZ `.EXT`: PWV5 colour, else PWV3 blue,
+  `RekordboxWaveform`), and the waveform analyzer never decodes the file to draw one;
+  on a slow stick that took close to a minute per track. The waveform and the overview
+  fill in front to back as `TrackPageCache` reads the file into memory
+  (`loadedFraction()`), so the drawn part is what plays without waiting on the drive.
+  A rekordbox waveform stays `SaveState::NotSaved`, so it never reaches the drive's
+  analysis cache. Bite DJ's waveform is still computed under BITE or for a track
+  rekordbox never analysed. `WOverview` redraws a summary that grows, and restarts its
+  pixmap when a different summary replaces it.
 - `rekordbox_pdb` initializes `row_ref_t::m_body`, so a corrupt export can no longer
   free an uninitialized pointer.
 
@@ -428,7 +520,39 @@ to live on the unit.
 - **On Air load gate** (`[BiteDJ],load_into_playing`): Allow (stock behaviour — the
   deck stops and the new track loads), Warn (the load is held until the DJ taps LOAD
   on the notification strip before it times out), or Block. Only decks are gated;
-  samplers and the preview deck load as before. Default is Allow.
+  samplers and the preview deck load as before. Default is Warn (Allow before 1.0-6).
+- **Four decks** (Settings → General → Decks: 2 | 4, `[BiteDJ],four_decks`) on a
+  two-deck controller. The top bar's ends show the deck each side of the controller
+  drives: left of PLAY `[BiteDJ],deck_left`, right of SETTINGS `deck_right`. A tap
+  (`deck_left_next` / `deck_right_next`) moves that side to the next deck the other
+  side is not on, wrapping, so each side always has one deck and the sides can swap.
+  Every launch starts on 1 | 2. `DeckLayer` publishes both in the read-only
+  `deck_layer`, which `MidiController` and the legacy script interface follow:
+  mappings keep addressing `[Channel1]` / `[Channel2]`, including keys that name a
+  deck inside another group (filter, EQs, Beat FX channel select). A switch moves
+  script connections and repaints them, rebuilds XML outputs, re-arms soft takeover,
+  releases a held jog wheel, and moves open drawers and GRID pages. Decks 3 and 4
+  start each launch on crossfader Thru, and going back to two decks is refused while
+  deck 3 or 4 plays.
+- In four-deck mode the Play page has a waveform row per deck with quantize, keylock
+  and the beat loop size on its header line, and decks 3 and 4 join every deck
+  picker (FX routing, sampler SOURCE, RELATED D3 / D4, Xfader). The deck strips, KEY
+  rows and GRID tabs show the left side's deck first through `<DeckSideOrder>`, which
+  keeps one widget per deck and moves the two the sides drive to the front.
+- **Loop and Jump pad drawers**: chips next to Cue open the drawer on that deck's
+  loop or jump pads. Each pad is a slot (`beatloop_padN_{toggle,activate,enabled}`,
+  `beatlooproll_padN_activate`, `beatjump_padN_activate`) acting on
+  `beatloop_padN_size` / signed `beatjump_padN_size`, stepped by `_size_up` /
+  `_size_down` through 1/16, 1/8, 1/4, 1/3, 1/2, 1, 2, 3, 4, 8, 16, 32 and saved
+  in `[BiteDJ],pad_ChannelN_beat{loop,jump}_K`. `<BeatPadButton>` paints the amount
+  (jumps with a direction triangle) and hit-tests its own up / down arrows. The
+  drawer's Reset lights while `beat{loop,jump}_pads_customized` and fires
+  `beat{loop,jump}_pads_reset`. The DDJ-400 / FLX2 / FLX4 pads bind the slots, so the
+  mapping decides the gesture and the DJ decides the amount.
+- **Annotated cues**: a cue with a label (rekordbox exports one per PCO2 cue as its
+  comment) is shown by it on the cue pads (up to two lines, shrinking to 11 px before
+  eliding, through `WPushButton::paintText`), on the scrolling waveform and on the
+  overview, instead of its slot name.
 - **Vinyl / CDJ jog mode** toggle in the UI, with configurable vinyl brake. Brake
   deceleration is proportional to platter speed and decelerates to the speed of a
   playing track. Cues out-rank the brake. Brake settings are disabled while CDJ mode
@@ -472,9 +596,14 @@ to live on the unit.
 - The waveform overview uses skin-defined hot cue labels.
 - The scrolling waveform's beat lines are #999 and cover the middle 80%; downbeats
   keep the full height, are 2 px wide and carry an inward arrow at each end.
-- The deck strip's overview draws the beat grid (beats grey, downbeats orange from
-  `<BeatColor>` / `<BeatDownbeatColor>`), thinned by powers of two to stay at least
-  6 px apart, and repaints when the grid changes.
+- The deck strip's overview draws the beat grid as 8 px ticks down from the top edge
+  (beats grey, downbeats orange from `<BeatColor>` / `<BeatDownbeatColor>`), thinned
+  by powers of two to stay at least 6 px apart, under the cue marks, and repaints
+  when the grid changes. (1.0-4 drew full-height lines, which could bury the cues.)
+- Overview cue labels sit on a solid chip of the cue's colour (`<SolidMarkLabels>`,
+  on in BiteDJ) and hang right of their mark, hot cues along the top and memory cues
+  along the bottom, so a long comment no longer covers the cue before it. Memory cues
+  are labelled on the deck strip.
 
 ## Analysis
 
@@ -498,6 +627,24 @@ to live on the unit.
   inside the beat lines (they used to reach 140%).
 - The waveform renderer skips rebuilding cue and loop mark images when its size has
   not changed, which happened every time the Play page was shown.
+- **Sub-pixel scrolling** (`setSubPixelScrolling`, allshader widgets only): the
+  scrolling waveform keeps its exact position while it moves instead of rounding to
+  whole pixels, and snaps only once it stops, so a paused deck stays crisp. Zoomed
+  out, most frames used to repeat the previous image and then jump (195 of 239 frames
+  at zoom 40); none do now. RGB, Filtered and Stacked reduce columns on a grid fixed
+  to the track and blend neighbouring columns by box-filter coverage
+  (`allshader/subpixelscroll.h`), so the outline no longer crawls as it scrolls. Beat
+  lines get per-pixel coverage alpha, and cue marks and mark ranges drop their
+  rounding while scrolling. This also fixes columns drawn one pixel left of their
+  beats.
+- **Vertical waveforms** (Settings → General → Wave Horz | Vert,
+  `[BiteDJ],vertical_waveforms`, off by default): one waveform column per deck, side
+  by side, each topped by a two-line strip (deck, quantize and keylock; key and loop
+  size). `WaveformOrientation` owns the control. A change rebuilds the skin through
+  the same deferred reboot as daylight mode, and a playing deck keeps playing. The
+  skin picks the layout with a fork `vertical_waveforms_src` attribute on
+  `<Template>`; the `<Visual>` and its marks live in `waveform_visual.xml`, shared by
+  both layouts.
 
 ## Effects
 
@@ -556,6 +703,14 @@ to live on the unit.
 - From upstream 2.5.7: `engine.brake()` works in reverse playback; the DDJ-400
   HEADPHONES MIXING knob is unmapped, since the hardware already blends cue and
   master; the MIDI learning wizard shows again.
+- DDJ-400 / FLX4 FILTER knobs (`super1` on `[QuickEffectRack1_[ChannelN]]`) use soft
+  takeover, so a deck switch no longer cuts the other decks' filters. Soft takeover
+  set up by a script is enabled on all four decks.
+- DDJ-400: VU meter output is clamped to 7 bits. `vu_meter * 150` sent loud levels as
+  data bytes ≥ 0x80, which ALSA's sequencer drops silently while `mixxx.log` still
+  shows them as outgoing, so the meters stayed dark after switching onto a loud deck.
+  `midi.sendShortMsg` clamps its value byte too, for every mapping (the DDJ-FLX2 used
+  the same scale).
 - `Pm_Initialize` deferred and MIDI inputs deduplicated.
 - Rescan automatically re-enables any valid controllers; fixed a crash when applying
   preferences after a controller appeared only on a post-startup rescan.
@@ -566,6 +721,12 @@ to live on the unit.
 ## Recording
 
 - **Recording to USB**, with a recording dot on the settings tab while active.
+  Recording only ever goes to a USB drive: `startRecording()` refuses any directory
+  that is not on a mounted removable drive, whatever started it (a controller mapping
+  on `[Recording],toggle_recording` included), and says where to record from.
+- Recordings are taken before the master graphic EQ on `[MasterOutput]`, so a take is
+  flat whatever the Levels page EQ says. `RecordBypassesMasterEqTest` pins that
+  ordering.
 - Recording onto a drive that a playing deck is reading from is refused; if a track
   later starts playing from the recording drive, a one-time warning is shown.
 - Encoder tell/seek/filelen are 64-bit, fixing WAV headers of takes past 2 GiB (and
@@ -593,7 +754,13 @@ New test coverage added alongside the fork's features: `audiosourceshortread`,
 `wcontrollerlist`, `wnumberpos`, `wpushbutton`, and `wusblist`. 1.0-5 adds
 `FsAnalysisCacheImportTest` (import adopts analysis on the drive), PortMidiController
 device loss, and the FLX4 crossfader message from a field report; upstream adds
-`basetrackcache_test` and `colorpaletteeditormodel_test`.
+`basetrackcache_test` and `colorpaletteeditormodel_test`. 1.0-6 adds
+`beatpadcontrol`, `decklayer`, `decksideorder`, `recordbypassesmastereq` (with a
+sweep of every master EQ band in both modes), `subpixelscroll`,
+`waveformorientation`, `ConfigObjectTest.SessionOnlyKeys_*`,
+`WaveformMarkSetTest.AnnotationReplacesSlotName`, a `MidiControllerTest` deck-layer
+case, the four-deck filter takeover and crossfader Thru cases, and PWV5 / PWV3
+waveform decoding in `rekordboxanlz`.
 
 **Screenshot tests** (`bitedj-visual-test`, `ctest -L visual`): the whole app boots
 offscreen at 800×480 and JSON scenarios are compared pixel-exactly against golden
@@ -601,7 +768,9 @@ PNGs in `src/test/visual`. `drives/rekordbox/make_fixture.py` writes `export.pdb
 ANLZ fixtures for them, and `drives/history/make_fixture.py` writes the
 `history.sqlite` fixture for the `history_loading` scenario. `rekordbox_key` and
 `harmonic_match` reach their fixtures through a fake MEDIA drive rather than Quick
-Links.
+Links. 1.0-6 adds `system_reset`, `overview_cues`, `beat_pads`, `pane_heights`,
+`annotated_cues` (a rekordbox stick with commented cues, loaded through the library
+with a new `loadSelected` runner step), `four_decks` and `vertical_waveforms`.
 
 ## Misc
 

@@ -23,10 +23,7 @@ EngineSync::EngineSync(UserSettingsPointer pConfig)
 }
 
 EngineSync::~EngineSync() {
-    // We use the slider value because that is never set to 0.0.
-    const mixxx::Bpm bpm = m_pInternalClock->getBpm();
-    m_pConfig->setValue(ConfigKey(kInternalClockGroup, "bpm"),
-            bpm.isValid() ? bpm.value() : mixxx::Bpm::kValueUndefined);
+    // Bite DJ: the clock's bpm is not saved (see isSessionOnlyConfigKey).
     delete m_pInternalClock;
 }
 

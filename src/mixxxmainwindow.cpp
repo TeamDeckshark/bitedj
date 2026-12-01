@@ -50,6 +50,7 @@
 #include "skin/highcontrast.h"
 #include "skin/legacy/launchimage.h"
 #include "skin/skinloader.h"
+#include "skin/waveformorientation.h"
 #include "soundio/soundmanager.h"
 #include "sources/soundsourceproxy.h"
 #include "track/track.h"
@@ -395,6 +396,14 @@ void MixxxMainWindow::initialize() {
                 &CharacterPriority::priorityChanged,
                 this,
                 &MixxxMainWindow::slotCharacterPriorityChanged);
+    }
+    // Bite DJ: waveform orientation is fixed when a waveform renderer is set
+    // up, and the two layouts are different widget trees — a skin reload.
+    if (WaveformOrientation* pOrientation = WaveformOrientation::tryInstance()) {
+        connect(pOrientation,
+                &WaveformOrientation::verticalChanged,
+                this,
+                &MixxxMainWindow::slotWaveformOrientationChanged);
     }
 #ifndef __APPLE__
     connect(m_pPrefDlg,
@@ -1212,6 +1221,12 @@ void MixxxMainWindow::slotApplyCharacterPriority() {
     // spelled "set" to stay in the same width band as "Display mode applied".
     rebootMixxxViewDeferred(tr("Switching character priority..."),
             tr("Character priority set"));
+}
+
+void MixxxMainWindow::slotWaveformOrientationChanged(bool vertical) {
+    Q_UNUSED(vertical);
+    rebootMixxxViewDeferred(tr("Switching waveform layout..."),
+            tr("Waveform layout applied"));
 }
 
 void MixxxMainWindow::rebootMixxxViewDeferred(

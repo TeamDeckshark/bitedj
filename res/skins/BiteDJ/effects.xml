@@ -13,7 +13,8 @@
 
   KEY — one stacked block per deck (deck 1 top, deck 2 bottom) with the
         current key, +/-1 and +/-2 semitone nudges, and a reset (see
-        templates/keyfx_deck_row.xml).
+        templates/keyfx_deck_row.xml). With four decks, the two blocks are
+        the two decks the controller drives, left side's on top.
 
   GRID— the beat grid editor for one deck at a time, picked by the 1 / 2
         tabs on the page itself (see templates/grid_deck_page.xml). One
@@ -22,9 +23,15 @@
         panel at a touchable size, and a grid is corrected for the deck
         you are cueing, not for both at once.
 
+  With four decks on ([BiteDJ],four_decks) the FX routing row gains 3 and 4,
+  GRID has pages for decks 3 and 4 (its tabs show the pair the controller
+  drives). The per-side deck toggles that move the controller between
+  decks live at the ends of the top bar (topbar.xml); DeckLayer also moves an open
+  GRID page to the deck its side now drives.
+
   [FxPanel],current selects the page; [FxPanel],fx / [FxPanel],key /
   [FxPanel],grid are the per-page triggers the tab buttons write, and
-  [Skin],grid_deck / grid_deck1 / grid_deck2 do the same for the deck
+  [Skin],grid_deck / grid_deck1 .. grid_deck4 do the same for the deck
   inside the GRID page. All are created by the skin parser. None are
   persisted — the panel opens on FX, on deck 1, every launch.
 -->
@@ -185,6 +192,62 @@
                           <ConnectValueToWidget>true</ConnectValueToWidget>
                         </Connection>
                       </PushButton>
+                      <!-- Deck 3: only with four decks. -->
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <Size>0me,40f</Size>
+                        <Children>
+                          <PushButton>
+                            <ObjectName>BeatFX_DeckAssign3</ObjectName>
+                            <Size>0me,40f</Size>
+                            <NumberStates>2</NumberStates>
+                            <State>
+                              <Number>0</Number>
+                              <Text>3</Text>
+                            </State>
+                            <State>
+                              <Number>1</Number>
+                              <Text>3</Text>
+                            </State>
+                            <Connection>
+                              <ConfigKey>[EffectRack1_EffectUnit1],group_[Channel3]_enable</ConfigKey>
+                              <ConnectValueToWidget>true</ConnectValueToWidget>
+                            </Connection>
+                          </PushButton>
+                        </Children>
+                        <Connection>
+                          <ConfigKey>[BiteDJ],four_decks</ConfigKey>
+                          <BindProperty>visible</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
+                      <!-- Deck 4: only with four decks. -->
+                      <WidgetGroup>
+                        <Layout>horizontal</Layout>
+                        <Size>0me,40f</Size>
+                        <Children>
+                          <PushButton>
+                            <ObjectName>BeatFX_DeckAssign4</ObjectName>
+                            <Size>0me,40f</Size>
+                            <NumberStates>2</NumberStates>
+                            <State>
+                              <Number>0</Number>
+                              <Text>4</Text>
+                            </State>
+                            <State>
+                              <Number>1</Number>
+                              <Text>4</Text>
+                            </State>
+                            <Connection>
+                              <ConfigKey>[EffectRack1_EffectUnit1],group_[Channel4]_enable</ConfigKey>
+                              <ConnectValueToWidget>true</ConnectValueToWidget>
+                            </Connection>
+                          </PushButton>
+                        </Children>
+                        <Connection>
+                          <ConfigKey>[BiteDJ],four_decks</ConfigKey>
+                          <BindProperty>visible</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
                       <PushButton>
                         <ObjectName>BeatFX_ActiveToggle</ObjectName>
                         <Size>0me,40f</Size>
@@ -582,12 +645,28 @@
             <SizePolicy>me,me</SizePolicy>
             <Children>
 
-              <Template src="skin:templates/keyfx_deck_row.xml">
-                <SetVariable name="channel">1</SetVariable>
-              </Template>
-              <Template src="skin:templates/keyfx_deck_row.xml">
-                <SetVariable name="channel">2</SetVariable>
-              </Template>
+              <!-- The two decks the controller drives, left side's on top
+                   (DeckSideOrder; see DeckLayer): two blocks are all the
+                   panel's height holds. -->
+              <WidgetGroup>
+                <Layout>vertical</Layout>
+                <Size>0me,min</Size>
+                <DeckSideOrder>true</DeckSideOrder>
+                <Children>
+                  <Template src="skin:templates/keyfx_deck_row.xml">
+                    <SetVariable name="channel">1</SetVariable>
+                  </Template>
+                  <Template src="skin:templates/keyfx_deck_row.xml">
+                    <SetVariable name="channel">2</SetVariable>
+                  </Template>
+                  <Template src="skin:templates/keyfx_deck_row.xml">
+                    <SetVariable name="channel">3</SetVariable>
+                  </Template>
+                  <Template src="skin:templates/keyfx_deck_row.xml">
+                    <SetVariable name="channel">4</SetVariable>
+                  </Template>
+                </Children>
+              </WidgetGroup>
 
               <WidgetGroup>
                 <ObjectName>BeatFX_Spacer</ObjectName>
@@ -628,6 +707,24 @@
                     <Children>
                       <Template src="skin:templates/grid_deck_page.xml">
                         <SetVariable name="channel">2</SetVariable>
+                      </Template>
+                    </Children>
+                  </WidgetGroup>
+                  <WidgetGroup trigger="[Skin],grid_deck3">
+                    <Layout>vertical</Layout>
+                    <SizePolicy>me,me</SizePolicy>
+                    <Children>
+                      <Template src="skin:templates/grid_deck_page.xml">
+                        <SetVariable name="channel">3</SetVariable>
+                      </Template>
+                    </Children>
+                  </WidgetGroup>
+                  <WidgetGroup trigger="[Skin],grid_deck4">
+                    <Layout>vertical</Layout>
+                    <SizePolicy>me,me</SizePolicy>
+                    <Children>
+                      <Template src="skin:templates/grid_deck_page.xml">
+                        <SetVariable name="channel">4</SetVariable>
                       </Template>
                     </Children>
                   </WidgetGroup>

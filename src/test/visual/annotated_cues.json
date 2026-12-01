@@ -1,0 +1,39 @@
+{
+  "description": "Annotated cues: a track loaded from a rekordbox stick whose ANLZ carries PCO2 cues with comments. Wherever a cue is drawn, its comment replaces the slot name: the hot cue pads (DROP, Vocal loop, a long comment wrapped and shrunk to fit), the main waveform's marks and the overview strip's labels, which sit on solid chips of the cue's colour. Hot cue B has no comment and keeps its slot name everywhere. The memory bank shows its two commented memory cues.",
+  "size": [800, 480],
+  "drives": {
+    "REKORDBOX": {
+      "PIONEER/rekordbox/export.pdb": "drives/rekordbox/annotated.pdb",
+      "PIONEER/USBANLZ/P000/00000001/ANLZ0000.DAT": "anlz/annotated_cues.DAT",
+      "Contents/Kalo/Cues/Annotated.wav": "../sine-30.wav"
+    }
+  },
+  "steps": [
+    {"wait": 2000},
+    {"set": "[Tab],library", "value": 1},
+    {"sidebar": ["Rekordbox", "REKORDBOX", "Cues"], "timeout": 30000},
+    {"wait": 1000},
+    {"selectRow": "Annotated"},
+    {"loadSelected": "[Channel1]"},
+    {"waitFor": "[Channel1],track_loaded", "value": 1},
+    {"waitFor": "[Channel1],hotcue_1_status", "value": 1},
+    {"waitForAnalysis": true},
+    {"wait": 2000},
+
+    {"set": "[Tab],overview", "value": 1},
+    {"set": "[Skin],cue_deck1", "value": 1},
+    {"set": "[Channel1],playposition", "value": 0.2833},
+    {"wait": 1000},
+    {"snapshot": "annotated_cues"},
+
+    {"set": "[Skin],cue_bank", "value": 1},
+    {"wait": 500},
+    {"snapshot": "annotated_cues_memory"},
+
+    {"set": "[Skin],cue_bank", "value": 0},
+    {"set": "[Skin],cue_close", "value": 1},
+    {"set": "[Tab],library", "value": 1},
+    {"wait": 1000},
+    {"snapshot": "annotated_cues_overview"}
+  ]
+}

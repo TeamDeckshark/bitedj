@@ -188,6 +188,9 @@ class CachingReaderWorker : public EngineWorker {
     // would reset the deck to its cue point). Reset together with
     // m_pAudioSource in closeAudioSource().
     TrackPointer m_pTrack;
+    // Bite DJ: the file registered with mixxx::TrackPageCache while it is
+    // loaded; empty when none is.
+    QString m_pageCachePath;
 
     // Bite DJ: read-failure recovery state, all touched only by the reader
     // thread. m_readFailureTimer runs from the first short read of a burst

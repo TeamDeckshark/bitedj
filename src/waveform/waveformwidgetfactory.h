@@ -211,6 +211,7 @@ class WaveformWidgetFactory : public QObject, public Singleton<WaveformWidgetFac
     void slotSetWidgetTypeFromControl(double value);
 
   private:
+    void logFramePacing();
     void renderSelf();
     void swapSelf();
 
@@ -268,6 +269,13 @@ class WaveformWidgetFactory : public QObject, public Singleton<WaveformWidgetFac
     //Debug
     PerformanceTimer m_time;
     float m_frameCnt;
+    // Bite DJ: frame pacing telemetry, see logFramePacing().
+    PerformanceTimer m_frameIntervalTimer;
+    PerformanceTimer m_pacingWindowTimer;
+    bool m_pacingStarted;
+    int m_pacingFrames;
+    int m_pacingLateFrames;
+    qint64 m_pacingMaxIntervalMicros;
     double m_actualFrameRate;
     int m_vSyncType;
     double m_playMarkerPosition;

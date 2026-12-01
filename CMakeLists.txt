@@ -551,6 +551,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/engine/controls/cuecontrol.cpp
   src/engine/controls/enginecontrol.cpp
   src/engine/controls/keycontrol.cpp
+  src/engine/controls/beatpadcontrol.cpp
   src/engine/controls/loopingcontrol.cpp
   src/engine/controls/quantizecontrol.cpp
   src/engine/controls/ratecontrol.cpp
@@ -620,6 +621,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/library/dao/cuedao.cpp
   src/library/dao/directorydao.cpp
   src/library/dao/fsanalysiscache.cpp
+  src/library/dao/fsanalysiswriter.cpp
   src/library/dao/fscueoverridestore.cpp
   src/library/dao/fshistorystore.cpp
   src/library/dao/fshistoryworker.cpp
@@ -677,6 +679,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/library/recording/dlgrecording.ui
   src/library/recording/recordingfeature.cpp
   src/library/rekordbox/rekordboxanalysis.cpp
+  src/library/rekordbox/rekordboxwaveform.cpp
   src/library/rekordbox/rekordboxkeydisplay.cpp
   src/library/rekordbox/rekordboxfeature.cpp
   src/library/rhythmbox/rhythmboxfeature.cpp
@@ -724,6 +727,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/mixer/baseplayer.cpp
   src/mixer/basetrackplayer.cpp
   src/mixer/crossfaderassignlock.cpp
+  src/mixer/decklayer.cpp
   src/mixer/deck.cpp
   src/mixer/microphone.cpp
   src/mixer/playerinfo.cpp
@@ -799,6 +803,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/skin/legacy/imginvert.cpp
   src/skin/characterpriority.cpp
   src/skin/highcontrast.cpp
+  src/skin/waveformorientation.cpp
   src/skin/legacy/imgloader.cpp
   src/skin/legacy/launchimage.cpp
   src/skin/legacy/legacyskin.cpp
@@ -904,6 +909,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/util/ringdelaybuffer.cpp
   src/util/rotary.cpp
   src/util/rtscheduling.cpp
+  src/util/trackpagecache.cpp
   src/util/runtimeloggingcategory.cpp
   src/util/safelywritablefile.cpp
   src/util/sample.cpp
@@ -1004,6 +1010,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/widget/weffectpushbutton.cpp
   src/widget/weffectselector.cpp
   src/widget/wfindonwebmenu.cpp
+  src/widget/wbeatpadbutton.cpp
   src/widget/whotcuebutton.cpp
   src/widget/wimagestore.cpp
   src/widget/wkey.cpp
@@ -1059,6 +1066,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/widget/wvumeterlegacy.cpp
   src/widget/wwaveformviewer.cpp
   src/widget/wwidget.cpp
+  src/widget/decksideorder.cpp
   src/widget/wwidgetgroup.cpp
   src/widget/wwidgetstack.cpp
 )
@@ -1604,6 +1612,7 @@ if(BUILD_TESTING)
     src/test/globaltrackcache_test.cpp
     src/test/characterpriority_test.cpp
     src/test/highcontrast_test.cpp
+    src/test/waveformorientation_test.cpp
     src/test/hotcuecontrol_test.cpp
     src/test/imageutils_test.cpp
     src/test/audiosourceshortread_test.cpp
@@ -1618,6 +1627,7 @@ if(BUILD_TESTING)
     src/test/libraryscannertest.cpp
     src/test/librarytest.cpp
     src/test/looping_control_test.cpp
+    src/test/beatpadcontrol_test.cpp
     src/test/main.cpp
     src/test/mathutiltest.cpp
     src/test/metadatatest.cpp
@@ -1631,7 +1641,10 @@ if(BUILD_TESTING)
     src/test/playcountertest.cpp
     src/test/harmonicmatch_test.cpp
     src/test/crossfaderassignlock_test.cpp
+    src/test/decklayer_test.cpp
+    src/test/decksideorder_test.cpp
     src/test/levelspersistence_test.cpp
+    src/test/recordbypassesmastereq_test.cpp
     src/test/playedtracks_test.cpp
     src/test/playermanagertest.cpp
     src/test/playlisttest.cpp
@@ -1664,6 +1677,7 @@ if(BUILD_TESTING)
     src/test/sqliteliketest.cpp
     src/test/synccontroltest.cpp
     src/test/synctrackmetadatatest.cpp
+    src/test/subpixelscroll_test.cpp
     src/test/systemsettings_test.cpp
     src/test/tableview_test.cpp
     src/test/taglibtest.cpp

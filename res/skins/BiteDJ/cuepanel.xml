@@ -1,6 +1,8 @@
 <!--
   The bottom row of the Overview: normally the two deck strips, and when the
-  cue drawer is opened, the pads for one deck in their place.
+  cue drawer is opened, the pads for one deck in their place. With four decks
+  the strips are the pair the controller drives (templates/deck_pair.xml), and
+  decks 3 and 4 have drawer pages of their own.
 
   This is one WidgetStack whose page 0 *is* the deck strips, so "closed" is a
   page rather than a hidden widget. Tapping a deck's CUE chip writes that
@@ -12,30 +14,34 @@
 
   Closed costs nothing but the chips in the deck headers. The drawer only ever
   covers the deck strips, which are readouts — the waveforms, which are not,
-  stay put. Every page is sized 150max like the Decks group it replaces, so
-  the waveform row above does not resize when the drawer opens
-  (WWidgetStack forwards its minimumSizeHint to the current page).
+  stay put. The stack and every page are a fixed 150f, so the waveform row
+  above does not resize when the drawer opens or closes. They were 150max,
+  and WWidgetStack forwards the current page's minimumSizeHint: at 800x480
+  the deck strips grew to 150 while a drawer stopped ~5px short, so every
+  open or close moved the whole Overview.
 
   [Skin],cue_bank selects which bank the pads address (0 hot, 1 memory) and is
   shared by both deck pages, so the bank survives switching decks. None of
   these controls are persisted: the drawer opens closed, on hot cues.
+
+  The deck's LOOP and JUMP chips open the same drawer on that deck's beat
+  loop or beat jump pads instead ([Skin],loop_deckN / jump_deckN, the same
+  select-only trigger). Those pads are the controller's pad slots, labelled
+  with the amounts they act on; the amounts themselves are persisted, by the
+  engine (beatpadcontrol.h), not by the skin.
 -->
 <Template>
   <WidgetStack currentpage="[Skin],cue_panel">
     <ObjectName>CuePanel_Stack</ObjectName>
-    <Size>0me,150max</Size>
+    <Size>0me,150f</Size>
     <Children>
 
       <WidgetGroup trigger="[Skin],cue_close">
-        <ObjectName>Decks</ObjectName>
         <Layout>horizontal</Layout>
-        <Size>0me,150max</Size>
+        <Size>0me,150f</Size>
         <Children>
-          <Template src="skin:deck.xml">
-            <SetVariable name="channel">1</SetVariable>
-          </Template>
-          <Template src="skin:deck.xml">
-            <SetVariable name="channel">2</SetVariable>
+          <Template src="skin:templates/deck_pair.xml">
+            <SetVariable name="height">150f</SetVariable>
           </Template>
         </Children>
       </WidgetGroup>
@@ -43,7 +49,7 @@
       <WidgetGroup trigger="[Skin],cue_deck1">
         <ObjectName>CuePanel</ObjectName>
         <Layout>horizontal</Layout>
-        <Size>0me,150max</Size>
+        <Size>0me,150f</Size>
         <Children>
           <Template src="skin:templates/cue_deck_page.xml">
             <SetVariable name="channel">1</SetVariable>
@@ -54,10 +60,140 @@
       <WidgetGroup trigger="[Skin],cue_deck2">
         <ObjectName>CuePanel</ObjectName>
         <Layout>horizontal</Layout>
-        <Size>0me,150max</Size>
+        <Size>0me,150f</Size>
         <Children>
           <Template src="skin:templates/cue_deck_page.xml">
             <SetVariable name="channel">2</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup trigger="[Skin],loop_deck1">
+        <ObjectName>CuePanel</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>0me,150f</Size>
+        <Children>
+          <Template src="skin:templates/pad_deck_page.xml">
+            <SetVariable name="channel">1</SetVariable>
+            <SetVariable name="kind">loop</SetVariable>
+            <SetVariable name="title">Loop</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup trigger="[Skin],loop_deck2">
+        <ObjectName>CuePanel</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>0me,150f</Size>
+        <Children>
+          <Template src="skin:templates/pad_deck_page.xml">
+            <SetVariable name="channel">2</SetVariable>
+            <SetVariable name="kind">loop</SetVariable>
+            <SetVariable name="title">Loop</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup trigger="[Skin],jump_deck1">
+        <ObjectName>CuePanel</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>0me,150f</Size>
+        <Children>
+          <Template src="skin:templates/pad_deck_page.xml">
+            <SetVariable name="channel">1</SetVariable>
+            <SetVariable name="kind">jump</SetVariable>
+            <SetVariable name="title">Jump</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup trigger="[Skin],jump_deck2">
+        <ObjectName>CuePanel</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>0me,150f</Size>
+        <Children>
+          <Template src="skin:templates/pad_deck_page.xml">
+            <SetVariable name="channel">2</SetVariable>
+            <SetVariable name="kind">jump</SetVariable>
+            <SetVariable name="title">Jump</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+
+      <!-- Decks 3 and 4, reached from their own strips while the controller
+           drives them (four decks, a side on 3 or 4). Appended rather than
+           interleaved: pages are found by trigger, and DeckLayer moves an
+           open drawer between deck N and deck N+2 by trigger too. -->
+      <WidgetGroup trigger="[Skin],cue_deck3">
+        <ObjectName>CuePanel</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>0me,150f</Size>
+        <Children>
+          <Template src="skin:templates/cue_deck_page.xml">
+            <SetVariable name="channel">3</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup trigger="[Skin],cue_deck4">
+        <ObjectName>CuePanel</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>0me,150f</Size>
+        <Children>
+          <Template src="skin:templates/cue_deck_page.xml">
+            <SetVariable name="channel">4</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup trigger="[Skin],loop_deck3">
+        <ObjectName>CuePanel</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>0me,150f</Size>
+        <Children>
+          <Template src="skin:templates/pad_deck_page.xml">
+            <SetVariable name="channel">3</SetVariable>
+            <SetVariable name="kind">loop</SetVariable>
+            <SetVariable name="title">Loop</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup trigger="[Skin],loop_deck4">
+        <ObjectName>CuePanel</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>0me,150f</Size>
+        <Children>
+          <Template src="skin:templates/pad_deck_page.xml">
+            <SetVariable name="channel">4</SetVariable>
+            <SetVariable name="kind">loop</SetVariable>
+            <SetVariable name="title">Loop</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup trigger="[Skin],jump_deck3">
+        <ObjectName>CuePanel</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>0me,150f</Size>
+        <Children>
+          <Template src="skin:templates/pad_deck_page.xml">
+            <SetVariable name="channel">3</SetVariable>
+            <SetVariable name="kind">jump</SetVariable>
+            <SetVariable name="title">Jump</SetVariable>
+          </Template>
+        </Children>
+      </WidgetGroup>
+
+      <WidgetGroup trigger="[Skin],jump_deck4">
+        <ObjectName>CuePanel</ObjectName>
+        <Layout>horizontal</Layout>
+        <Size>0me,150f</Size>
+        <Children>
+          <Template src="skin:templates/pad_deck_page.xml">
+            <SetVariable name="channel">4</SetVariable>
+            <SetVariable name="kind">jump</SetVariable>
+            <SetVariable name="title">Jump</SetVariable>
           </Template>
         </Children>
       </WidgetGroup>

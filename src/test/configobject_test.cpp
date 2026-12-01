@@ -261,4 +261,78 @@ TEST_F(ConfigObjectTest, Save_ReplacesExistingFileAtomically) {
     EXPECT_QSTRING_EQ("second", config()->getValue<QString>(ck));
 }
 
+// Bite DJ: session-only keys (isSessionOnlyConfigKey) live in memory and never
+// reach the file, so a deck's or an effect unit's state never costs an SD card
+// write and every boot starts from the defaults.
+TEST_F(ConfigObjectTest, SessionOnlyKeys_AreKeptInMemoryButNeverSaved) {
+    const ConfigKey keylock("[Channel1]", "keylock");
+    const ConfigKey clockBpm("[InternalClock]", "bpm");
+    const ConfigKey setting("[Test]", "setting");
+    config()->setValue(keylock, 0);
+    config()->setValue(clockBpm, 128.0);
+    config()->setValue(setting, 7);
+    EXPECT_EQ(0, config()->getValue<int>(keylock, -1));
+    EXPECT_DOUBLE_EQ(128.0, config()->getValue<double>(clockBpm, -1.0));
+
+    saveAndReloadConfig();
+    EXPECT_FALSE(config()->exists(keylock));
+    EXPECT_FALSE(config()->exists(clockBpm));
+    EXPECT_EQ(7, config()->getValue<int>(setting, -1));
+}
+
+TEST_F(ConfigObjectTest, SessionOnlyKeys_DoNotDirtyTheConfig) {
+    int dirtied = 0;
+    config()->setDirtyCallback([&dirtied] { ++dirtied; });
+    config()->setValue(ConfigKey("[Channel3]", "loop_anchor"), 1);
+    config()->setValue(ConfigKey("[InternalClock]", "bpm"), 128.0);
+    config()->setValue(ConfigKey("[Sampler3]", "quantize"), 0);
+    config()->setValue(ConfigKey("[SettingsTab]", "current"), 4);
+    config()->set(ConfigKey("[Recording]", "Path"), ConfigValue("/media/STICK/take.wav"));
+    config()->remove(ConfigKey("[Recording]", "Path"));
+    EXPECT_EQ(0, dirtied);
+
+    config()->setValue(ConfigKey("[BiteDJ]", "master_gain"), 1.5);
+    EXPECT_EQ(1, dirtied);
+    config()->setDirtyCallback(nullptr);
+}
+
+TEST_F(ConfigObjectTest, SessionOnlyKeys_LeftInAnOldFileAreIgnoredAndDropped) {
+    m_pConfig->save();
+    appendToConfigFile(QStringLiteral(
+            "\n[Channel2]\nkeylock 0\norientation 2\n"
+            "\n[Recording]\nDirectory /root/Music/Mixxx/Recordings\nEncoding WAV\n"));
+    reloadConfig();
+    EXPECT_FALSE(config()->exists(ConfigKey("[Channel2]", "keylock")));
+    EXPECT_FALSE(config()->exists(ConfigKey("[Recording]", "Directory")));
+    // Settings in the same sections are untouched.
+    EXPECT_EQ(2, config()->getValue<int>(ConfigKey("[Channel2]", "orientation"), -1));
+    EXPECT_QSTRING_EQ("WAV",
+            config()->getValueString(ConfigKey("[Recording]", "Encoding")));
+
+    config()->setValue(ConfigKey("[Test]", "touch"), 1);
+    saveAndReloadConfig();
+    QFile file(getTestDataDir().filePath("test.cfg"));
+    ASSERT_TRUE(file.open(QIODevice::ReadOnly | QIODevice::Text));
+    const QString text = QString::fromUtf8(file.readAll());
+    EXPECT_FALSE(text.contains(QStringLiteral("keylock")));
+    EXPECT_FALSE(text.contains(QStringLiteral("/root/Music")));
+    EXPECT_TRUE(text.contains(QStringLiteral("orientation 2")));
+}
+
+TEST_F(ConfigObjectTest, SessionOnlyKeys_AreOnlyTheSessionState) {
+    // Effect units, quick effects, the output chain and the EQs are settings.
+    EXPECT_FALSE(isSessionOnlyConfigKey(ConfigKey("[EffectRack1_EffectUnit1]", "mix")));
+    EXPECT_FALSE(isSessionOnlyConfigKey(
+            ConfigKey("[EffectRack1_EffectUnit2]", "group_[Channel1]_enable")));
+    EXPECT_FALSE(isSessionOnlyConfigKey(
+            ConfigKey("[QuickEffectRack1_[Channel1]]", "focused_effect")));
+    EXPECT_FALSE(isSessionOnlyConfigKey(ConfigKey("[OutputEffectRack_[Master]]", "mix")));
+    EXPECT_FALSE(isSessionOnlyConfigKey(
+            ConfigKey("[EqualizerRack1_[Channel1]]", "group_[Channel1]_enable")));
+    EXPECT_FALSE(isSessionOnlyConfigKey(ConfigKey("[Channel1]", "orientation")));
+    EXPECT_FALSE(isSessionOnlyConfigKey(ConfigKey("[Recording]", "Encoding")));
+    EXPECT_FALSE(isSessionOnlyConfigKey(ConfigKey("[BiteDJ]", "master_gain")));
+    EXPECT_TRUE(isSessionOnlyConfigKey(ConfigKey("[PreviewDeck1]", "loop_anchor")));
+}
+
 }  // namespace

@@ -96,6 +96,9 @@ class MixxxMainWindow : public QMainWindow {
     /// Bite DJ: the taps have stopped — rebuild the skin with the new font
     /// family spliced into its stylesheets.
     void slotApplyCharacterPriority();
+    /// Bite DJ: waveform orientation changed — rebuild the skin with the
+    /// other Play-page waveform layout.
+    void slotWaveformOrientationChanged(bool vertical);
 
   private:
     /// Bite DJ: rebuild the skin out of line, behind a sticky message and the

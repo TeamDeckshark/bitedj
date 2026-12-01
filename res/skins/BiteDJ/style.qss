@@ -291,7 +291,7 @@ WPushButton[value="1"]:hover {
   background-color: rgba(8, 125, 225, 0.1);
   border: 1px solid transparent;
   border-radius: 2px;
-  margin-right: 6px;
+  margin-right: 4px;
 }
 
 #DeckCueChip:pressed {
@@ -401,6 +401,62 @@ WPushButton[value="1"]:hover {
   border: 2px solid #c9372c;
 }
 
+/* Loop / jump drawer. The pads paint their own amount and arrows in the
+ * foreground colour set here. */
+#PadPanel_Title {
+  font-size: 14px;
+  font-weight: bold;
+  text-transform: uppercase;
+  color: #e7e8e9;
+  qproperty-alignment: 'AlignLeft | AlignVCenter';
+}
+
+#PadPanel_Reset {
+  background-color: transparent;
+  border: 2px solid #32323c;
+  border-radius: 2px;
+  color: #a7a9ac;
+  font-size: 13px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+/* Some pad no longer holds its default amount: Reset has something to do. */
+#PadPanel_Reset[customized="1"] {
+  border-color: #c9372c;
+  color: #c9372c;
+}
+
+#PadPanel_Reset:pressed {
+  border-color: #855ea7;
+  color: #e7e8e9;
+}
+
+#BeatPad {
+  background-color: #1a1a1a;
+  border: 1px solid #5f5f5f;
+  border-radius: 3px;
+  color: #e7e8e9;
+  font-size: 20px;
+  font-weight: bold;
+}
+
+#BeatPad[pressed="true"] {
+  background-color: #32323c;
+}
+
+/* A loop of this pad's size is running. */
+#BeatPad[displayValue="1"] {
+  background-color: #c9372c;
+  border-color: #c9372c;
+  color: #101010;
+}
+
+#BeatPad[kind="jump"][pressed="true"] {
+  background-color: #855ea7;
+  border-color: #855ea7;
+}
+
 #BeatFX_ParamRow {
   padding: 2px 0px;
 }
@@ -490,6 +546,9 @@ WPushButton[value="1"]:hover {
 }
 
 #BeatFX_ActiveToggle {
+  /* Keeps OFF / ACTIVE legible when four decks put two more routing buttons
+   * beside it in the 224px panel. */
+  min-width: 56px;
   color: #a7a9ac;
   background-color: #1a1a1a;
   border: 1px solid #3a3a3a;
@@ -512,7 +571,9 @@ WPushButton[value="1"]:hover {
 }
 
 #BeatFX_DeckAssign1,
-#BeatFX_DeckAssign2 {
+#BeatFX_DeckAssign2,
+#BeatFX_DeckAssign3,
+#BeatFX_DeckAssign4 {
   background-color: #1a1a1a;
   border: 1px solid #3a3a3a;
   border-radius: 3px;
@@ -530,6 +591,21 @@ WPushButton[value="1"]:hover {
 #BeatFX_DeckAssign2[displayValue="1"] {
   background-color: #c9372c;
   border-color: #c9372c;
+  color: #1a1a1a;
+}
+
+/* Decks 3 and 4 (four decks only) get colours of their own rather than their
+ * controller side's, so deck 1 and deck 3 never read as the same deck: teal
+ * for 3, magenta for 4, used the same way everywhere 1 and 2 use theirs. */
+#BeatFX_DeckAssign3[displayValue="1"] {
+  background-color: #3fb6a8;
+  border-color: #3fb6a8;
+  color: #1a1a1a;
+}
+
+#BeatFX_DeckAssign4[displayValue="1"] {
+  background-color: #d14d9a;
+  border-color: #d14d9a;
   color: #1a1a1a;
 }
 
@@ -568,6 +644,20 @@ WPushButton[value="1"]:hover {
 
 #KeyFX_DeckLabel_2 {
   color: #c9372c;
+  font-size: 15px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+#KeyFX_DeckLabel_3 {
+  color: #3fb6a8;
+  font-size: 15px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+#KeyFX_DeckLabel_4 {
+  color: #d14d9a;
   font-size: 15px;
   font-weight: bold;
   text-transform: uppercase;
@@ -622,8 +712,14 @@ WPushButton[value="1"]:hover {
   qproperty-layoutSpacing: 4;
 }
 
+#Grid_DeckTabs {
+  qproperty-layoutSpacing: 4;
+}
+
 #Grid_DeckTab1,
-#Grid_DeckTab2 {
+#Grid_DeckTab2,
+#Grid_DeckTab3,
+#Grid_DeckTab4 {
   background-color: #1a1a1a;
   border: 1px solid #3a3a3a;
   border-radius: 3px;
@@ -641,6 +737,18 @@ WPushButton[value="1"]:hover {
 #Grid_DeckTab2[displayValue="1"] {
   background-color: #c9372c;
   border-color: #c9372c;
+  color: #1a1a1a;
+}
+
+#Grid_DeckTab3[displayValue="1"] {
+  background-color: #3fb6a8;
+  border-color: #3fb6a8;
+  color: #1a1a1a;
+}
+
+#Grid_DeckTab4[displayValue="1"] {
+  background-color: #d14d9a;
+  border-color: #d14d9a;
   color: #1a1a1a;
 }
 
@@ -753,6 +861,26 @@ WPushButton[value="1"]:hover {
 #Grid_DeckPage_2 #Grid_Undo:enabled:pressed {
   border-color: #c9372c;
   color: #c9372c;
+}
+
+#Grid_DeckPage_3 #Grid_Nudge:enabled:pressed,
+#Grid_DeckPage_3 #Grid_Align:enabled:pressed,
+#Grid_DeckPage_3 #Grid_Bpm_Down:enabled:pressed,
+#Grid_DeckPage_3 #Grid_Bpm_Up:enabled:pressed,
+#Grid_DeckPage_3 #Grid_Scale:enabled:pressed,
+#Grid_DeckPage_3 #Grid_Undo:enabled:pressed {
+  border-color: #3fb6a8;
+  color: #3fb6a8;
+}
+
+#Grid_DeckPage_4 #Grid_Nudge:enabled:pressed,
+#Grid_DeckPage_4 #Grid_Align:enabled:pressed,
+#Grid_DeckPage_4 #Grid_Bpm_Down:enabled:pressed,
+#Grid_DeckPage_4 #Grid_Bpm_Up:enabled:pressed,
+#Grid_DeckPage_4 #Grid_Scale:enabled:pressed,
+#Grid_DeckPage_4 #Grid_Undo:enabled:pressed {
+  border-color: #d14d9a;
+  color: #d14d9a;
 }
 
 /************************************************************************/
@@ -990,6 +1118,16 @@ WLabel {
   border-color: #c9372c;
   color: #1a1a1a;
 }
+#RelatedSearchSource[deck="3"][selected="true"] {
+  background-color: #3fb6a8;
+  border-color: #3fb6a8;
+  color: #1a1a1a;
+}
+#RelatedSearchSource[deck="4"][selected="true"] {
+  background-color: #d14d9a;
+  border-color: #d14d9a;
+  color: #1a1a1a;
+}
 #RelatedSearchSource:disabled {
   border-color: #2a2a2a;
   color: #4a4d52;
@@ -1049,6 +1187,12 @@ WLabel {
   border: 2px solid #e5e6ea;
 }
 
+/* Four decks: the two rows the controller drives (one per side). A fill
+ * rather than a border, which already means "playing". */
+#WaveformInfo_Header[controller="1"] {
+  background-color: #421a6a;
+}
+
 #WaveformInfo_Title,
 #WaveformInfo_Key,
 #WaveformInfo_Bars {
@@ -1098,12 +1242,42 @@ WBeatSpinBox::up-button {
   background-color: #000000;
 }
 
+/* Q and KL: no border in either state; while on, filled in the skin's blue
+ * with the full-strength icon, while off, no fill and the icon dimmed
+ * (icons/*_off.svg, the same glyph at 35% opacity: QSS has no opacity for
+ * image:). The stock grey "on" fill was barely different from the header
+ * behind it. :hover is covered too: a touchscreen leaves the last tapped
+ * button hovered. */
 #WaveformInfo_KeylockButton {
-  image: url(skin:icons/keylock.svg) no-repeat center center;
+  image: url(skin:icons/keylock_off.svg) no-repeat center center;
 }
 
 #WaveformInfo_QuantizeButton {
+  image: url(skin:icons/quantize_off.svg) no-repeat center center;
+}
+
+#WaveformInfo_KeylockButton[value="1"] {
+  image: url(skin:icons/keylock.svg) no-repeat center center;
+}
+
+#WaveformInfo_QuantizeButton[value="1"] {
   image: url(skin:icons/quantize.svg) no-repeat center center;
+}
+
+#WaveformInfo_KeylockButton,
+#WaveformInfo_QuantizeButton,
+#WaveformInfo_KeylockButton:hover,
+#WaveformInfo_QuantizeButton:hover {
+  border: none;
+  background-color: transparent;
+}
+
+#WaveformInfo_KeylockButton[value="1"],
+#WaveformInfo_QuantizeButton[value="1"],
+#WaveformInfo_KeylockButton[value="1"]:hover,
+#WaveformInfo_QuantizeButton[value="1"]:hover {
+  border: none;
+  background-color: #855ea7;
 }
 
 /************************************************************************/
@@ -1158,6 +1332,55 @@ WBeatSpinBox::up-button {
   background-origin: border;
   background-position: right top;
   background-repeat: no-repeat;
+}
+
+/* The bar's two ends: the deck each side of the controller drives (left of
+ * PLAY, right of SETTINGS), 1-4. On its own deck (left on 1, right on 2), the
+ * way every unit starts, a dashed outline so it is not mistaken for an
+ * unselected tab; on any other deck filled in that deck's colour, the state a
+ * DJ must not miss. Deck 1's blue is the bar's own, so a side on deck 1 is
+ * told apart by its dark border. With two decks the sides are pinned
+ * (disabled): the number alone, no outline, since there is nothing to tap.
+ * The tabs' [value] rules match these too (same bar), so these carry the ID
+ * to win. */
+#TabControls WPushButton#DeckSide_Left,
+#TabControls WPushButton#DeckSide_Right {
+  border: 2px dashed black;
+  background-color: transparent;
+  color: black;
+  font-size: 22px;
+  margin: 10px 6px;
+}
+
+#TabControls WPushButton#DeckSide_Left:disabled,
+#TabControls WPushButton#DeckSide_Right:disabled {
+  border: 2px solid transparent;
+}
+
+#TabControls WPushButton#DeckSide_Right[displayValue="1"] {
+  border: 2px solid #1a1a1a;
+  background-color: #855ea7;
+  color: #1a1a1a;
+}
+
+#TabControls WPushButton#DeckSide_Left[displayValue="2"] {
+  border: 2px solid #1a1a1a;
+  background-color: #c9372c;
+  color: #1a1a1a;
+}
+
+#TabControls WPushButton#DeckSide_Left[displayValue="3"],
+#TabControls WPushButton#DeckSide_Right[displayValue="3"] {
+  border: 2px solid #1a1a1a;
+  background-color: #3fb6a8;
+  color: #1a1a1a;
+}
+
+#TabControls WPushButton#DeckSide_Left[displayValue="4"],
+#TabControls WPushButton#DeckSide_Right[displayValue="4"] {
+  border: 2px solid #1a1a1a;
+  background-color: #d14d9a;
+  color: #1a1a1a;
 }
 
 /************************************************************************/
@@ -1437,6 +1660,40 @@ WBeatSpinBox::up-button {
 
 #GeneralCol #SettingsActionButton {
   font-size: 12px;
+}
+
+/* General -> Wave's Horz/Vert cycle button, set off from the waveform-type
+ * strip it shares the row with so the two do not read as one choice. Lit on
+ * Vert, the non-default state, the way EQ/ISO lights on Iso. The margin is
+ * painted inset, not added to the 48f, so the row's width does not grow. */
+#WaveOrientationButton {
+  background-color: transparent;
+  border: 2px solid #855ea7;
+  border-radius: 4px;
+  color: #a7a9ac;
+  font-size: 12px;
+  font-weight: bold;
+  margin-left: 6px;
+  text-transform: uppercase;
+}
+
+#WaveOrientationButton[displayValue="1"] {
+  background-color: #855ea7;
+  color: #e7e8e9;
+}
+
+#WaveOrientationButton[pressed="true"] {
+  background-color: #5d3b7a;
+  color: #e7e8e9;
+}
+
+/* Vertical waveforms: the info strip over each deck's column. */
+#WaveformInfoV {
+  margin: 0 3px 4px 3px;
+}
+
+#WaveformInfoV_Data {
+  qproperty-layoutAlignment: 'AlignLeft | AlignVCenter';
 }
 
 #LibraryColumnsCol {
@@ -1762,6 +2019,19 @@ WBeatSpinBox::up-button {
 #SettingsVersionLabel {
   color: #5c5e61;
   font-size: 11px;
+}
+
+/* System -> footer: the version label and the factory-reset button. No row
+ * chrome (it is a footnote, not a setting), only the horizontal inset the
+ * #SettingsRow boxes above it use, so Reset lines up under Power. 52px is the
+ * 44px button plus 4px top and bottom. */
+#SettingsFooterRow {
+  padding: 4px 16px;
+}
+
+#SettingsDangerButton:disabled {
+  border-color: #3d3048;
+  color: #5c707d;
 }
 
 /************************************************************************/

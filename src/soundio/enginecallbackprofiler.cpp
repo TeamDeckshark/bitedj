@@ -4,6 +4,7 @@
 #include <QFileInfo>
 #include <QStringList>
 #include <QtDebug>
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <thread>
@@ -30,21 +31,41 @@ namespace EngineCallbackProfiler {
 #ifdef __LINUX__
 namespace {
 
-// A callback is recorded when it started this much later than one period
-// after the previous one ...
+// A callback is recorded, and logged on its own line, when the output was
+// actually at risk: it started this much later than one period after the
+// previous one ...
 constexpr double kLateGapPeriods = 1.25;
-// ... or ran for more than this share of a period ...
+// ... or it started with less than this much audio queued for the DAC ...
+constexpr double kLowQueuePeriods = 1.5;
+// ... or it returned with less than one period left of what was queued when
+// it started (more than one period of run time when the queue is unknown),
+// or PortAudio flagged an underflow, or it took a major fault.
+//
+// A callback that only ran long, more than this share of a period, with the
+// queue still deep enough to absorb it, is counted and not logged. With four
+// decks the engine runs ~3 ms of a 5.8 ms period, so on 20261126.2 one
+// callback in six crossed half a period with ~17 ms queued: 37,000 lines in
+// 32 minutes of a normal boot, written to the SD card, and hardly ever
+// anything the listener could hear.
 constexpr double kLongRunPeriods = 0.5;
-// ... or PortAudio flagged an underflow, or it took a major fault.
+// Without anything at risk, the counts are logged at most this often.
+constexpr int64_t kQuietSummaryEveryNs = 60LL * 1000000000;
 
 constexpr int kRingSize = 128; // records between two drains (5 s)
 
-// Watcher (debug mode only): poll interval, how long a callback has to have
-// been running before the engine thread is sampled, and the second, later
-// sample of the same callback if it is still running.
+// Watcher (debug mode only): poll interval, and how long a callback has to
+// have been running before the engine thread is sampled. A callback is
+// sampled once it has eaten into the last period of what was queued when it
+// started (the same line callbackEnd() draws for "overran"), and never
+// earlier than kStallUs. With ~17 ms queued that is ~11 ms. Sampling at a
+// flat 3 ms took 4,541 kernel stacks in 14 minutes of a four-deck debug
+// session on 20261129.1: a four-deck callback routinely runs 3-6 ms with the
+// queue untouched. That filled mixxx.log's cap and lost the rest of the
+// session. A second sample of the same callback follows kSecondSampleAfterUs
+// later if it is still running.
 constexpr int kWatchPollUs = 1000;
 constexpr int64_t kStallUs = 3000;
-constexpr int64_t kSecondSampleUs = 10000;
+constexpr int64_t kSecondSampleAfterUs = 7000;
 // One user-space stack per this many ms: the signal that takes it cuts into
 // the very callback that is already late.
 constexpr int64_t kUserStackEveryMs = 30000;
@@ -118,7 +139,8 @@ std::atomic<uint32_t> s_tail{0}; // written by the main thread
 // thread. A reset racing an update can lose one callback's worth; these are
 // for orientation, the records are the evidence.
 std::atomic<uint32_t> s_callbacks{0};
-std::atomic<uint32_t> s_slow{0};
+std::atomic<uint32_t> s_atRisk{0};
+std::atomic<uint32_t> s_longInTime{0};
 std::atomic<uint32_t> s_dropped{0};
 std::atomic<int32_t> s_maxRanUs{0};
 std::atomic<int32_t> s_maxGapUs{0};
@@ -145,6 +167,10 @@ std::atomic<pid_t> s_engineTid{0};
 std::atomic<bool> s_haveEngineThread{false};
 pthread_t s_engineThread;
 std::atomic<int64_t> s_runningSinceNs{0}; // 0 = not in a callback
+// When the watcher samples the current callback, in us since its start. Set
+// before s_callbackSeq is bumped, so a watcher that sees the new sequence
+// number sees this callback's threshold.
+std::atomic<int64_t> s_stallAtUs{kStallUs};
 std::atomic<uint64_t> s_callbackSeq{0};
 
 std::atomic<bool> s_stop{false};
@@ -345,8 +371,11 @@ void watch() {
             sampledSeq = seq;
             samplesOfSeq = 0;
         }
-        if (samplesOfSeq == 0 ? runningUs < kStallUs
-                              : (samplesOfSeq == 1 ? runningUs < kSecondSampleUs : true)) {
+        const int64_t stallAtUs = s_stallAtUs.load(std::memory_order_relaxed);
+        if (samplesOfSeq == 0
+                        ? runningUs < stallAtUs
+                        : (samplesOfSeq == 1 ? runningUs < stallAtUs + kSecondSampleAfterUs
+                                             : true)) {
             continue;
         }
         ++samplesOfSeq;
@@ -422,7 +451,8 @@ void start(bool watchStalls) {
     backtrace(&frame, 1);
     s_stop.store(false);
     s_watcher = std::thread(watch);
-    qWarning() << "EngineCallbackProfiler: watching engine callbacks for stalls over"
+    qWarning() << "EngineCallbackProfiler: watching engine callbacks for stalls past "
+                  "the queued audio's last period, at least"
                << kStallUs / 1000 << "ms (debug mode)";
 }
 
@@ -446,6 +476,11 @@ void callbackBegin(double periodSecs, double queuedSecs, bool underflowFlagged) 
         s_haveEngineThread.store(true, std::memory_order_release);
         s_engineTid.store(static_cast<pid_t>(syscall(SYS_gettid)), std::memory_order_relaxed);
     }
+    const int64_t periodUs = static_cast<int64_t>(periodSecs * 1e6);
+    const int64_t atRiskUs = queuedSecs > 0
+            ? static_cast<int64_t>(queuedSecs * 1e6) - periodUs
+            : periodUs;
+    s_stallAtUs.store(std::max(kStallUs, atRiskUs), std::memory_order_relaxed);
     s_callbackSeq.fetch_add(1, std::memory_order_release);
     s_runningSinceNs.store(t_beginNs, std::memory_order_release);
 }
@@ -487,12 +522,17 @@ void callbackEnd() {
     addRelaxed(&s_nvcsw, during.nvcsw);
     addRelaxed(&s_nivcsw, during.nivcsw);
 
+    const int32_t queuedUs = t_queuedSecs > 0 ? static_cast<int32_t>(t_queuedSecs * 1e6) : -1;
     const bool late = gapUs > kLateGapPeriods * periodUs;
-    const bool longRun = ranUs > kLongRunPeriods * periodUs;
-    if (!(late || longRun || t_underflow || during.majflt > 0)) {
+    const bool lowQueue = queuedUs >= 0 && queuedUs < kLowQueuePeriods * periodUs;
+    const bool overran = queuedUs >= 0 ? ranUs > queuedUs - periodUs : ranUs > periodUs;
+    if (!(late || lowQueue || overran || t_underflow || during.majflt > 0)) {
+        if (ranUs > kLongRunPeriods * periodUs) {
+            s_longInTime.fetch_add(1, std::memory_order_relaxed);
+        }
         return;
     }
-    s_slow.fetch_add(1, std::memory_order_relaxed);
+    s_atRisk.fetch_add(1, std::memory_order_relaxed);
 
     const uint32_t head = s_head.load(std::memory_order_relaxed);
     if (head - s_tail.load(std::memory_order_acquire) >= kRingSize) {
@@ -503,7 +543,7 @@ void callbackEnd() {
     r.wallNs = realNs();
     r.periodUs = periodUs;
     r.gapUs = gapUs;
-    r.queuedUs = t_queuedSecs > 0 ? static_cast<int32_t>(t_queuedSecs * 1e6) : -1;
+    r.queuedUs = queuedUs;
     r.ranUs = ranUs;
     const int64_t engineNs = t_engineNs ? t_engineNs : endNs;
     const int64_t outputNs = t_outputNs ? t_outputNs : engineNs;
@@ -516,16 +556,43 @@ void callbackEnd() {
     s_head.store(head + 1, std::memory_order_release);
 }
 
+// Main-thread-only: the counts since the last summary line. A drain with a
+// callback at risk logs the summary at once; otherwise it is logged once
+// kQuietSummaryEveryNs has passed, and only if a callback ran long.
+struct Summary {
+    int64_t sinceNs = 0;
+    uint64_t callbacks = 0;
+    uint64_t atRisk = 0;
+    uint64_t longInTime = 0;
+    uint64_t dropped = 0;
+    int32_t maxRanUs = 0;
+    int32_t maxGapUs = 0;
+    uint64_t minflt = 0;
+    uint64_t majflt = 0;
+    uint64_t nvcsw = 0;
+    uint64_t nivcsw = 0;
+};
+Summary s_summary;
+
 void drainAndLog() {
-    const uint32_t callbacks = s_callbacks.exchange(0, std::memory_order_relaxed);
-    const uint32_t slow = s_slow.exchange(0, std::memory_order_relaxed);
-    const uint32_t dropped = s_dropped.exchange(0, std::memory_order_relaxed);
-    const int32_t maxRanUs = s_maxRanUs.exchange(0, std::memory_order_relaxed);
-    const int32_t maxGapUs = s_maxGapUs.exchange(0, std::memory_order_relaxed);
-    const uint32_t minflt = s_minflt.exchange(0, std::memory_order_relaxed);
-    const uint32_t majflt = s_majflt.exchange(0, std::memory_order_relaxed);
-    const uint32_t nvcsw = s_nvcsw.exchange(0, std::memory_order_relaxed);
-    const uint32_t nivcsw = s_nivcsw.exchange(0, std::memory_order_relaxed);
+    Summary& w = s_summary;
+    const int64_t nowNs = monoNs();
+    if (w.sinceNs == 0) {
+        w.sinceNs = nowNs;
+    }
+    w.callbacks += s_callbacks.exchange(0, std::memory_order_relaxed);
+    const uint32_t atRiskNow = s_atRisk.exchange(0, std::memory_order_relaxed);
+    w.atRisk += atRiskNow;
+    w.longInTime += s_longInTime.exchange(0, std::memory_order_relaxed);
+    const uint32_t droppedNow = s_dropped.exchange(0, std::memory_order_relaxed);
+    w.dropped += droppedNow;
+    w.maxRanUs = std::max(w.maxRanUs, s_maxRanUs.exchange(0, std::memory_order_relaxed));
+    w.maxGapUs = std::max(w.maxGapUs, s_maxGapUs.exchange(0, std::memory_order_relaxed));
+    w.minflt += s_minflt.exchange(0, std::memory_order_relaxed);
+    const uint32_t majfltNow = s_majflt.exchange(0, std::memory_order_relaxed);
+    w.majflt += majfltNow;
+    w.nvcsw += s_nvcsw.exchange(0, std::memory_order_relaxed);
+    w.nivcsw += s_nivcsw.exchange(0, std::memory_order_relaxed);
 
     const uint32_t head = s_head.load(std::memory_order_acquire);
     uint32_t tail = s_tail.load(std::memory_order_relaxed);
@@ -535,7 +602,7 @@ void drainAndLog() {
                 ? ms(r.queuedUs) + QStringLiteral(" ms queued")
                 : QStringLiteral("queued unknown");
         qWarning().noquote()
-                << "EngineCallbackProfiler: slow callback at" << wallClock(r.wallNs)
+                << "EngineCallbackProfiler: callback at risk at" << wallClock(r.wallNs)
                 << (r.underflow ? "(underflow flagged):" : ":")
                 << "gap" << ms(r.gapUs) << "ms (period" << ms(r.periodUs) << ")," << queued
                 << "at entry, ran" << ms(r.ranUs) << "ms (engine" << ms(r.engineUs)
@@ -544,15 +611,37 @@ void drainAndLog() {
     }
     s_tail.store(tail, std::memory_order_release);
 
-    if (slow == 0 && dropped == 0 && majflt == 0) {
+    const bool anyAtRisk = atRiskNow > 0 || droppedNow > 0 || majfltNow > 0;
+    const bool quietDue = nowNs - w.sinceNs >= kQuietSummaryEveryNs;
+    if (!anyAtRisk && !quietDue) {
         return;
     }
-    qWarning().noquote() << "EngineCallbackProfiler:" << callbacks << "callbacks," << slow
-                         << "slow" << (dropped ? QStringLiteral("(%1 not recorded)").arg(dropped) : QString())
-                         << "; longest ran" << ms(maxRanUs) << "ms, widest gap" << ms(maxGapUs)
-                         << "ms, period" << ms(s_periodUs.load(std::memory_order_relaxed))
-                         << "ms; in callbacks: faults" << minflt << "/" << majflt << ", switches"
-                         << nvcsw << "/" << nivcsw;
+    if (anyAtRisk || w.longInTime > 0) {
+        const int seconds = static_cast<int>((nowNs - w.sinceNs + 500000000) / 1000000000);
+        const QString notRecorded = w.dropped
+                ? QStringLiteral(" (%1 not recorded)").arg(w.dropped)
+                : QString();
+        qWarning().noquote()
+                << QStringLiteral("EngineCallbackProfiler: %1 callbacks in %2 s, %3 late or "
+                                  "low on queued audio%4, %5 ran over half a period and "
+                                  "stayed in time; longest ran %6 ms, widest gap %7 ms, "
+                                  "period %8 ms; in callbacks: faults %9 / %10, switches "
+                                  "%11 / %12")
+                           .arg(w.callbacks)
+                           .arg(seconds)
+                           .arg(w.atRisk)
+                           .arg(notRecorded)
+                           .arg(w.longInTime)
+                           .arg(ms(w.maxRanUs),
+                                   ms(w.maxGapUs),
+                                   ms(s_periodUs.load(std::memory_order_relaxed)))
+                           .arg(w.minflt)
+                           .arg(w.majflt)
+                           .arg(w.nvcsw)
+                           .arg(w.nivcsw);
+    }
+    w = Summary{};
+    w.sinceNs = nowNs;
 }
 
 #else // __LINUX__

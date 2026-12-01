@@ -60,6 +60,8 @@ namespace mixxx::visualtest {
 /// `selectRow` selects the first row of the visible track table with a cell
 /// showing that text, as a tap on it would. `click` clicks the visible button
 /// with that object name whose text starts with `text` (both optional).
+/// `loadSelected` loads the selected track-table row into the named deck
+/// through the library's load path, e.g. `{"loadSelected": "[Channel1]"}`.
 /// `textColor` checks the colour the text is painted in, in the visible track
 /// table row with a cell showing `textColor`, in the column whose header is
 /// `column` (default: that cell): the most common colour in the grabbed cell

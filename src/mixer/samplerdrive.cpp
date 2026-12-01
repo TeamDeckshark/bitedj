@@ -67,6 +67,8 @@ SamplerDrive::SamplerDrive(UserSettingsPointer pConfig, PlayerManager* pPlayerMa
     auto pSourceDeck = std::make_unique<ControlPushButton>(
             ConfigKey(kGroup, QStringLiteral("source_deck_index")));
     pSourceDeck->setButtonMode(ControlPushButton::TOGGLE);
+    // Decks 1-4: SOURCE offers 3 and 4 too while four decks are on.
+    pSourceDeck->setStates(4);
     m_pCoSourceDeck = std::move(pSourceDeck);
     connect(m_pCoSourceDeck.get(),
             &ControlObject::valueChanged,

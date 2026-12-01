@@ -28,8 +28,8 @@ class SkinContext;
 // folder listings only match plain words, so a track selected there gets a
 // note saying so instead of chips that would find nothing.
 //
-// D1 and D2 at the row's start switch the chips to what deck 1 or 2 is
-// playing instead: KEY and BPM only, the playing key and BPM (pitch and rate
+// D1 and D2 (and D3, D4 with four decks on) at the row's start switch the
+// chips to what that deck is playing instead: KEY and BPM only, the playing key and BPM (pitch and rate
 // included), following the deck live. The deck holds until the lit one is
 // tapped again or the deck is ejected, then the chips are the selected
 // track's again: a search can move the table's selection by itself, so
@@ -74,6 +74,8 @@ class WRelatedSearch : public WWidget {
     QList<mixxx::library::RelatedTrackSearch> searchesForSource() const;
     QList<mixxx::library::RelatedTrackSearch> deckSearches(int deck) const;
     bool isDeckLoaded(int deck) const;
+    // D1 and D2 always; D3 and D4 while four decks are on.
+    bool isDeckOffered(int deck) const;
     void rebuild();
     void clearChildren();
     void updateSelectedChip();
@@ -90,7 +92,7 @@ class WRelatedSearch : public WWidget {
 
     QPointer<Library> m_pLibrary;
     QHBoxLayout* m_pLayout;
-    // D1, D2: built once, ahead of the chips.
+    // D1-D4: built once, ahead of the chips.
     QList<QPushButton*> m_sourceChips;
     // Owned (parented proxies), indexed by deck.
     QList<DeckControls> m_decks;
@@ -100,6 +102,8 @@ class WRelatedSearch : public WWidget {
     // The last selected track's searches, kept while a deck is the source.
     QList<mixxx::library::RelatedTrackSearch> m_selectionSearches;
     QLabel* m_pPlaceholder;
+    // [BiteDJ],four_decks: whether D3 and D4 are offered.
+    ControlProxy* m_pFourDecks;
     // kSourceSelection, or the deck index the chips follow.
     int m_source;
     // Whether the last selected track was in a view that can run the related

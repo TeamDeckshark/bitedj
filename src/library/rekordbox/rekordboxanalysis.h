@@ -78,8 +78,9 @@ class RekordboxAnalysis {
         bool rekordboxAvailable = false;
         /// Whose analysis the track carries now.
         AnalysisSource source = AnalysisSource::BiteDJ;
-        /// The source picked has no grid or no key for the track yet, and the
-        /// analyzer has to produce it. Only ever true for AnalysisSource::BiteDJ.
+        /// The source picked has no grid, key or waveform on the track yet,
+        /// and the analyzer has to produce it (or load Bite DJ's waveform from
+        /// the drive's cache). Only ever true for AnalysisSource::BiteDJ.
         bool needsAnalysis = false;
     };
 
@@ -89,10 +90,15 @@ class RekordboxAnalysis {
     ///
     /// For AnalysisSource::Rekordbox: rekordbox's grid and key replace whatever
     /// the track has. An export holding no key leaves the track its own key.
+    /// Rekordbox's waveform from the `.EXT` replaces the track's too, revealed
+    /// as the file is read into memory (RekordboxWaveform); an export without
+    /// one leaves the waveform to the analyzer.
     ///
     /// For AnalysisSource::BiteDJ: a rekordbox grid or key on the track is
     /// replaced with Bite DJ's from the drive's analysis cache, or cleared for
-    /// the analyzer to fill in when there is none yet (needsAnalysis).
+    /// the analyzer to fill in when there is none yet (needsAnalysis). A
+    /// rekordbox waveform is taken off, and the analyzer puts Bite DJ's back
+    /// (needsAnalysis: from the drive's cache if it has one).
     ///
     /// Replacing the grid forgets its undo history: Undo never crosses from
     /// one source to the other. A BPM-locked grid is the DJ's and is never

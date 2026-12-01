@@ -143,6 +143,11 @@ class BaseSignalPathTest : public MixxxTest, SoundSourceProviderRegistration {
         // so explicitly raise the volume here. The signal-path golden buffers and
         // sync leader selection assume the deck is audible in the main mix.
         ControlObject::set(ConfigKey(pDeck->getGroup(), "volume"), 1.0);
+        // Decks also boot with keylock on (see EngineBuffer's constructor).
+        // The scaler-selection tests and the golden buffers assume upstream's
+        // keylock-off default, so start from that; tests that want keylock
+        // turn it on themselves.
+        ControlObject::set(ConfigKey(pDeck->getGroup(), "keylock"), 0.0);
         ControlObject::set(ConfigKey(pDeck->getGroup(), "rate_dir"), kDefaultRateDir);
         ControlObject::set(ConfigKey(pDeck->getGroup(), "rateRange"), kDefaultRateRange);
         m_pNumDecks->set(m_pNumDecks->get() + 1);

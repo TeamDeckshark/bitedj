@@ -5,11 +5,13 @@
 #include <QLabel>
 #include <QSplitter>
 #include <QStackedWidget>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <QtDebug>
 #include <QtGlobal>
 
 #include "control/controlobject.h"
+#include "control/controlproxy.h"
 #include "controllers/controllerlearningeventfilter.h"
 #include "controllers/controllermanager.h"
 #include "controllers/keyboard/keyboardeventfilter.h"
@@ -24,6 +26,7 @@
 #include "skin/legacy/colorschemeparser.h"
 #include "skin/legacy/launchimage.h"
 #include "skin/legacy/skincontext.h"
+#include "skin/waveformorientation.h"
 #include "track/track.h"
 #include "util/cmdlineargs.h"
 #include "util/timer.h"
@@ -31,6 +34,7 @@
 #include "util/xml.h"
 #include "waveform/vsyncthread.h"
 #include "waveform/waveformwidgetfactory.h"
+#include "widget/decksideorder.h"
 #include "widget/controlwidgetconnection.h"
 #include "widget/wbasewidget.h"
 #include "widget/wbattery.h"
@@ -49,6 +53,7 @@
 #include "widget/weffectparameterknobcomposed.h"
 #include "widget/weffectpushbutton.h"
 #include "widget/weffectselector.h"
+#include "widget/wbeatpadbutton.h"
 #include "widget/whotcuebutton.h"
 #include "widget/wkey.h"
 #include "widget/wknob.h"
@@ -547,6 +552,8 @@ QList<QWidget*> LegacySkinParser::parseNode(const QDomElement& node) {
         result = wrapWidget(parseEffectPushButton(node));
     } else if (nodeName == "HotcueButton") {
         result = wrapWidget(parseHotcueButton(node));
+    } else if (nodeName == "BeatPadButton") {
+        result = wrapWidget(parseBeatPadButton(node));
     } else if (nodeName == "ComboBox") {
         result = wrapWidget(parseStandardWidget<WComboBox>(node));
     } else if (nodeName == "Overview") {
@@ -779,6 +786,41 @@ QWidget* LegacySkinParser::parseWidgetGroup(const QDomElement& node) {
     setupConnections(node, pGroup);
     pGroup->Init();
     parseChildren(node, pGroup);
+    // Bite DJ: four children, decks 1-4, laid out in the order the
+    // controller's sides drive them (see DeckSideOrder).
+    bool deckSideOrder = false;
+    if (m_pContext->hasNodeSelectBool(node, "DeckSideOrder", &deckSideOrder) &&
+            deckSideOrder) {
+        new DeckSideOrder(pGroup);
+    }
+    // Bite DJ: <RepaintOn>[Group],item</RepaintOn> repaints the whole group,
+    // every child included, whenever that control changes. WWidgets set
+    // WA_StaticContents, so when a change restyles or resizes children
+    // (Settings -> Decks: 2 | 4 in the top bar) Qt only repaints what it
+    // thinks is new, and the bar's background around the buttons is left
+    // stale. Deferred to the event loop so it runs after the change has been
+    // restyled and laid out.
+    QString repaintOn;
+    if (m_pContext->hasNodeSelectString(node, "RepaintOn", &repaintOn)) {
+        const ConfigKey key = ConfigKey::parseCommaSeparated(repaintOn);
+        if (key.isValid()) {
+            auto* pProxy = new ControlProxy(key, pGroup, ControlFlag::NoAssertIfMissing);
+            pProxy->connectValueChanged(pGroup, [pGroup](double) {
+                QTimer::singleShot(0, pGroup, [pGroup]() {
+                    pGroup->update();
+                    const QList<QWidget*> children = pGroup->findChildren<QWidget*>();
+                    for (QWidget* pChild : children) {
+                        pChild->update();
+                    }
+                });
+            });
+        } else {
+            SKIN_WARNING(node,
+                    *m_pContext,
+                    QStringLiteral("RepaintOn needs a [Group],item control: %1")
+                            .arg(repaintOn));
+        }
+    }
     return pGroup;
 }
 
@@ -1839,6 +1881,12 @@ QList<QWidget*> LegacySkinParser::parseTemplate(const QDomElement& node) {
     }
 
     QString path = node.attribute("src");
+    // Bite DJ: a template with a vertical-waveform variant names it here and
+    // the parser takes it while Settings -> General -> Waveforms is vertical.
+    // Unknown to stock Mixxx, which keeps parsing src.
+    if (WaveformOrientation::isVertical() && node.hasAttribute("vertical_waveforms_src")) {
+        path = node.attribute("vertical_waveforms_src");
+    }
 
     std::unique_ptr<SkinContext> pOldContext = std::move(m_pContext);
     m_pContext = std::make_unique<SkinContext>(pOldContext.get());
@@ -1928,6 +1976,26 @@ QWidget* LegacySkinParser::parseHotcueButton(const QDomElement& element) {
             controlFromConfigKey(pWidget->getClearConfigKey(), false),
             ControlParameterWidgetConnection::EmitOption::EMIT_ON_PRESS_AND_RELEASE);
 
+    pWidget->Init();
+    return pWidget;
+}
+
+QWidget* LegacySkinParser::parseBeatPadButton(const QDomElement& element) {
+    QString group = lookupNodeGroup(element);
+    WBeatPadButton* pWidget = new WBeatPadButton(group, m_pParent);
+    commonWidgetSetup(element, pWidget);
+    pWidget->setup(element, *m_pContext);
+    pWidget->installEventFilter(m_pKeyboard);
+    auto* pCLEFilter = m_pControllerManager->getControllerLearningEventFilter();
+    pWidget->installEventFilter(pCLEFilter);
+    // Like HotcueButton, the connections are made in setup(), so the click
+    // has to be registered by hand for the pad slot to be learnable: clicking
+    // the pad in the learning wizard binds a controller input to the slot,
+    // not to whatever amount the slot holds today.
+    pCLEFilter->addWidgetClickInfo(pWidget->toQWidget(),
+            Qt::LeftButton,
+            controlFromConfigKey(pWidget->getLeftClickConfigKey(), false),
+            ControlParameterWidgetConnection::EmitOption::EMIT_ON_PRESS_AND_RELEASE);
     pWidget->Init();
     return pWidget;
 }

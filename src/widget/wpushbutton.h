@@ -11,6 +11,8 @@
 #include "widget/wpixmapstore.h"
 #include "widget/wwidget.h"
 
+class QPainter;
+
 class QDomNode;
 class SkinContext;
 
@@ -93,6 +95,10 @@ class WPushButton : public WWidget {
             double scaleFactor);
 
     void paintOnDevice(QPaintDevice* pd, int idx);
+
+    /// Draws state `idx`'s label. `text` is the skin's <Text> for that state;
+    /// a subclass may paint something else in its place.
+    virtual void paintText(QPainter* pPainter, int idx, const QString& text);
 
     // Hold-to-repeat, enabled per-button from the skin with <Repeat>. Push
     // buttons only: each tick re-emits the press so a held button keeps

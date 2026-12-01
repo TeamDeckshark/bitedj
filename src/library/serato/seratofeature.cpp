@@ -472,7 +472,9 @@ QString insertCrate(
         const QSqlDatabase& database,
         const QString& databasePath,
         const serato_crate_t& crate,
-        const QMap<QString, int>& trackIdMap) {
+        const QMap<QString, int>& trackIdMap,
+        BatchedTransaction* pBatch) {
+    pBatch->beforeRow();
     int playlistId = createPlaylist(database, crate.filePath, databasePath);
     if (playlistId < 0) {
         qWarning() << "Failed to create library playlist for "
@@ -482,6 +484,7 @@ QString insertCrate(
 
     int trackCount = 0;
     for (const QString& location : crate.trackLocations) {
+        pBatch->beforeRow();
         int trackId = trackIdMap.value(location, -1);
         insertTrackIntoPlaylist(database, playlistId, trackId, trackCount);
         trackCount++;
@@ -647,9 +650,12 @@ QString parseDatabase(mixxx::DbConnectionPoolPtr dbConnectionPool, TreeItem* dat
 
     // TODO: Parse Smart Crates
 
-    // The drive has been read; everything below is local database work only, so
-    // the write lock is held for as short a time as the inserts take.
-    ScopedTransaction transaction(database);
+    // The drive has been read; everything below is local database work only,
+    // written in short batches (see BatchedTransaction) so the write lock is
+    // never held for long. Clearing an earlier import of the same database is
+    // the first batch's work: nothing shows those rows while this database is
+    // being parsed (it is staged, or its row is loading).
+    BatchedTransaction transaction(database);
 
     clearDatabaseRows(database, databaseDir.path());
 
@@ -705,6 +711,9 @@ QString parseDatabase(mixxx::DbConnectionPoolPtr dbConnectionPool, TreeItem* dat
     int trackCount = 0;
     QMap<QString, int> trackIdMap;
     for (const serato_track_t& track : tracks) {
+        // A track's library row and its entry in the database playlist are
+        // written in the same batch.
+        transaction.beforeRow();
         QString location = databaseRootDir.absoluteFilePath(track.location);
         query.bindValue(":title", track.title);
         query.bindValue(":artist", track.artist);
@@ -750,7 +759,8 @@ QString parseDatabase(mixxx::DbConnectionPoolPtr dbConnectionPool, TreeItem* dat
                 database,
                 databaseDir.path(),
                 crate,
-                trackIdMap);
+                trackIdMap,
+                &transaction);
         if (!crateName.isEmpty()) {
             TreeItem* crateItem = databaseItem->appendChild(crateName,
                     QList<QVariant>{
@@ -1183,6 +1193,10 @@ void SeratoFeature::activateChild(const QModelIndex& index) {
     qDebug() << "SeratoFeature::activateChild " << item->getLabel();
 
     if (!isPlaylist) {
+        // Bite DJ: the database row spins until its crates are in, as a
+        // rekordbox device does (RekordboxFeature::markForegroundParse).
+        markForegroundParse(index);
+
         // Let a worker thread do the parsing
         m_tracksFuture = QtConcurrent::run(parseDatabase, static_cast<Library*>(parent())->dbConnectionPool(), item);
         m_tracksFutureWatcher.setFuture(m_tracksFuture);
@@ -1456,8 +1470,29 @@ void SeratoFeature::ejectDevice(const QString& mountPoint) {
     }
 }
 
+void SeratoFeature::markForegroundParse(const QModelIndex& index) {
+    if (m_foregroundParseIndex.isValid()) {
+        TreeItem* pItem = m_pSidebarModel->getItem(m_foregroundParseIndex);
+        if (pItem) {
+            pItem->setLoading(false);
+        }
+        m_pSidebarModel->triggerRepaint(m_foregroundParseIndex);
+    }
+    m_foregroundParseIndex = QPersistentModelIndex(index);
+    if (m_foregroundParseIndex.isValid()) {
+        TreeItem* pItem = m_pSidebarModel->getItem(m_foregroundParseIndex);
+        if (pItem) {
+            pItem->setLoading(true);
+        }
+        m_pSidebarModel->triggerRepaint(m_foregroundParseIndex);
+    }
+}
+
 void SeratoFeature::onTracksFound() {
     qDebug() << "onTracksFound";
+    // Stops the database row's spinner. A row removed mid-parse (the drive
+    // was pulled) has left the persistent index invalid.
+    markForegroundParse(QModelIndex());
     m_pSidebarModel->triggerRepaint();
 
     QString databasePlaylist = m_tracksFuture.result();

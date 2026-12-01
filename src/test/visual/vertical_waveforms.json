@@ -1,0 +1,30 @@
+{
+  "description": "Vertical waveforms (Settings -> General -> Wave: Vert). Play shows a column per deck side by side, each topped by a two-line info strip (DECKn with quantize and keylock; key and loop size). With four decks there are four columns and the strips drop quantize/keylock. General's Wave row carries the Horz/Vert cycle button beside the waveform type, lit on Vert. Switching back to Horz rebuilds the skin into the usual one-row-per-deck layout.",
+  "size": [800, 480],
+  "config": {
+    "[BiteDJ],vertical_waveforms": "1"
+  },
+  "steps": [
+    {"load": "../sine-30.wav", "group": "[Channel1]"},
+    {"waitFor": "[Channel1],track_loaded", "value": 1},
+    {"load": "../sine-30.wav", "group": "[Channel2]"},
+    {"waitFor": "[Channel2],track_loaded", "value": 1},
+    {"waitForAnalysis": true},
+    {"set": "[Tab],overview", "value": 1},
+    {"wait": 500},
+    {"snapshot": "vertical_waveforms_play"},
+    {"set": "[BiteDJ],four_decks", "value": 1},
+    {"wait": 500},
+    {"snapshot": "vertical_waveforms_four_decks"},
+    {"set": "[BiteDJ],four_decks", "value": 0},
+    {"set": "[Tab],settings", "value": 1},
+    {"set": "[SettingsTab],general", "value": 1},
+    {"wait": 300},
+    {"snapshot": "vertical_waveforms_settings"},
+    {"set": "[BiteDJ],vertical_waveforms", "value": 0},
+    {"wait": 7000},
+    {"set": "[Tab],overview", "value": 1},
+    {"wait": 500},
+    {"snapshot": "vertical_waveforms_off_play"}
+  ]
+}

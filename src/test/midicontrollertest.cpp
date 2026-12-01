@@ -12,6 +12,7 @@
 #include "controllers/midi/midimessage.h"
 #include "controllers/midi/midiutils.h"
 #include "controllers/scripting/legacy/controllerscriptenginelegacy.h"
+#include "mixer/decklayer.h"
 #include "test/mixxxtest.h"
 #include "util/time.h"
 
@@ -69,6 +70,17 @@ class MidiControllerTest : public MixxxTest {
 
     void shutdownController() {
         m_pController->m_pScriptEngineLegacy->shutdown();
+    }
+
+    void restartController() {
+        m_pController.reset(new MockMidiController());
+        m_pController->startEngine();
+        m_pController->m_pScriptEngineLegacy->initialize();
+    }
+
+    // Bite DJ: as if [BiteDJ],deck_layer changed (DeckLayer).
+    void setDeckLayer(double layer) {
+        m_pController->slotDeckLayerChanged(layer);
     }
 
     std::shared_ptr<LegacyMidiControllerMapping> m_pMapping;
@@ -674,6 +686,80 @@ TEST_F(MidiControllerTest, Flx4CrossfaderNeedsToCatchUpFromCentre) {
     mixxx::Time::setTestMode(false);
 }
 
+// Four decks on a DDJ-400 / FLX4: the FILTER knob is a single physical knob
+// per side. Swept for deck 1 and then switched to 3+4, its next message must
+// not cut deck 3's filter to where deck 1's was left; the knob has to come
+// round to deck 3's position first, and the same going back.
+TEST_F(MidiControllerTest, FilterKnobTakesOverAcrossADeckLayerSwitch) {
+    const QDir mappingDir(getTestDir().filePath(QStringLiteral("../../res/controllers/")));
+    for (const QString& file : {QStringLiteral("Pioneer-DDJ-400.midi.xml"),
+                 QStringLiteral("Pioneer-DDJ-FLX4.midi.xml")}) {
+        SCOPED_TRACE(file.toStdString());
+        mixxx::Time::setTestMode(true);
+        restartController();
+        auto pMapping = std::dynamic_pointer_cast<LegacyMidiControllerMapping>(
+                LegacyControllerMappingFileHandler::loadMapping(
+                        QFileInfo(mappingDir.filePath(file)), mappingDir));
+        ASSERT_TRUE(pMapping);
+
+        ControlPotmeter filter1(
+                ConfigKey(QStringLiteral("[QuickEffectRack1_[Channel1]]"),
+                        QStringLiteral("super1")),
+                0.0,
+                1.0);
+        ControlPotmeter filter3(
+                ConfigKey(QStringLiteral("[QuickEffectRack1_[Channel3]]"),
+                        QStringLiteral("super1")),
+                0.0,
+                1.0);
+        filter1.set(0.5);
+        filter3.set(0.5);
+        m_pController->setMapping(pMapping);
+
+        int millis = 10000;
+        auto turn = [&](unsigned char msb) {
+            millis += 20;
+            mixxx::Time::setTestElapsedTime(mixxx::Duration::fromMillis(millis));
+            receivedShortMessage(0xB6, 0x17, msb);
+            receivedShortMessage(0xB6, 0x37, 0x00);
+        };
+
+        // Deck 1 takes the knob from the centre and is swept fully down.
+        for (unsigned char msb : {0x40, 0x30, 0x20, 0x10, 0x00}) {
+            turn(msb);
+        }
+        EXPECT_DOUBLE_EQ(0.0, filter1.get());
+
+        // On 3+4 the knob still sits fully down: deck 3 keeps its centre
+        // until the knob comes back up through it.
+        setDeckLayer(DeckLayer::encodeLayer(3, 2));
+        for (unsigned char msb : {0x00, 0x08, 0x18, 0x28, 0x38}) {
+            turn(msb);
+            EXPECT_DOUBLE_EQ(0.5, filter3.get()) << "msb " << int(msb);
+        }
+        turn(0x42);
+        EXPECT_NEAR(0.5, filter3.get(), 0.05);
+        turn(0x60);
+        EXPECT_LT(0.7, filter3.get());
+        EXPECT_DOUBLE_EQ(0.0, filter1.get());
+
+        // Back on 1+2 the knob is up high and deck 1 is still fully down.
+        setDeckLayer(0.0);
+        for (unsigned char msb : {0x60, 0x50, 0x30, 0x10}) {
+            turn(msb);
+            EXPECT_DOUBLE_EQ(0.0, filter1.get()) << "msb " << int(msb);
+        }
+        turn(0x00);
+        EXPECT_DOUBLE_EQ(0.0, filter1.get());
+        turn(0x20);
+        EXPECT_LT(0.1, filter1.get());
+
+        shutdownController();
+        m_pController.reset();
+        mixxx::Time::setTestMode(false);
+    }
+}
+
 TEST_F(MidiControllerTest, JSInputHandler_BindHandler) {
     constexpr double kMinValue = -1234.5;
     constexpr double kMaxValue = 678.9;
@@ -717,4 +803,49 @@ TEST_F(MidiControllerTest, JSInputHandler_ErrorWhenStatusIsTooSmall) {
             "midi.makeInputHandler(0x7F, 0x00, (channel, control, value, status) => {})");
     ASSERT_TRUE(isError);
     EXPECT_EQ(getInputMappingCount(), 0);
+}
+
+// Bite DJ: ALSA drops a short message whose data byte has the high bit set,
+// so a script scaling a level past 127 must arrive clamped, not wrapped or
+// unchanged.
+TEST_F(MidiControllerTest, JSSendShortMsg_ClampsValueToSevenBits) {
+    m_pController->setMapping(m_pMapping);
+    {
+        testing::InSequence seq;
+        EXPECT_CALL(*m_pController, sendShortMsg(0xB0, 0x02, 0x40));
+        EXPECT_CALL(*m_pController, sendShortMsg(0xB0, 0x02, 0x7F));
+        EXPECT_CALL(*m_pController, sendShortMsg(0xB1, 0x02, 0x7F));
+    }
+    EXPECT_FALSE(evaluateAndAssert("midi.sendShortMsg(0xB0, 0x02, 0x40)"));
+    EXPECT_FALSE(evaluateAndAssert("midi.sendShortMsg(0xB0, 0x02, 0x7F)"));
+    EXPECT_FALSE(evaluateAndAssert("midi.sendShortMsg(0xB1, 0x02, 150)"));
+}
+
+// Bite DJ four decks: while the left side is on deck 3 (top bar), a binding to
+// [Channel1] drives deck 3, and switching back returns it to deck 1.
+TEST_F(MidiControllerTest, ReceiveMessage_DeckLayerMovesDeckBindings) {
+    ConfigKey key("[Channel1]", "hotcue_1_activate");
+    ControlPushButton deck1(key);
+    ControlPushButton deck3(ConfigKey("[Channel3]", "hotcue_1_activate"));
+
+    unsigned char channel = 0x01;
+    unsigned char control = 0x10;
+    addMapping(MidiInputMapping(MidiKey(MidiUtils::statusFromOpCodeAndChannel(
+                                                MidiOpCode::NoteOn, channel),
+                                        control),
+            MidiOptions(),
+            key));
+    m_pController->setMapping(m_pMapping);
+
+    setDeckLayer(DeckLayer::encodeLayer(3, 2));
+    receivedShortMessage(MidiOpCode::NoteOn, channel, control, 0x7F);
+    EXPECT_DOUBLE_EQ(0.0, deck1.get());
+    EXPECT_LT(0.0, deck3.get());
+    receivedShortMessage(MidiOpCode::NoteOn, channel, control, 0x00);
+    EXPECT_DOUBLE_EQ(0.0, deck3.get());
+
+    setDeckLayer(0.0);
+    receivedShortMessage(MidiOpCode::NoteOn, channel, control, 0x7F);
+    EXPECT_LT(0.0, deck1.get());
+    EXPECT_DOUBLE_EQ(0.0, deck3.get());
 }

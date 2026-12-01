@@ -3,6 +3,7 @@
 #include <QTest>
 
 #include "control/controlindicatortimer.h"
+#include "control/controlobject.h"
 #include "database/mixxxdb.h"
 #include "effects/backends/builtin/graphiceqeffect.h"
 #include "effects/backends/effectmanifest.h"
@@ -142,6 +143,22 @@ TEST_F(PlayerManagerTest, MainOutputHasGraphicEq) {
     const EffectManifestPointer pManifest = pSlot->getManifest();
     ASSERT_NE(nullptr, pManifest);
     EXPECT_EQ(GraphicEQEffect::getId(), pManifest->id());
+}
+
+// Bite DJ four decks: decks 3 and 4 are reached through the DECKS toggle,
+// under whatever crossfader position the 1+2 mix left, so they bypass it.
+TEST_F(PlayerManagerTest, DecksThreeAndFourDefaultToCrossfaderThru) {
+    while (m_pPlayerManager->numberOfDecks() < 4) {
+        m_pPlayerManager->addDeck();
+    }
+    auto orientation = [](int deck) {
+        return ControlObject::get(
+                ConfigKey(PlayerManager::groupForDeck(deck - 1), "orientation"));
+    };
+    EXPECT_DOUBLE_EQ(EngineChannel::LEFT, orientation(1));
+    EXPECT_DOUBLE_EQ(EngineChannel::RIGHT, orientation(2));
+    EXPECT_DOUBLE_EQ(EngineChannel::CENTER, orientation(3));
+    EXPECT_DOUBLE_EQ(EngineChannel::CENTER, orientation(4));
 }
 
 TEST_F(PlayerManagerTest, UnEjectTest) {

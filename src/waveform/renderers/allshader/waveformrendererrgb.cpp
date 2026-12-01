@@ -3,6 +3,7 @@
 #include "track/track.h"
 #include "util/math.h"
 #include "waveform/renderers/allshader/matrixforwidgetgeometry.h"
+#include "waveform/renderers/allshader/subpixelscroll.h"
 #include "waveform/renderers/waveformwidgetrenderer.h"
 #include "waveform/waveform.h"
 
@@ -92,13 +93,10 @@ void WaveformRendererRGB::paintGL() {
     const float mid_b = static_cast<float>(m_rgbMidColor_b);
     const float high_b = static_cast<float>(m_rgbHighColor_b);
 
-    // Effective visual frame for x
-    double xVisualFrame = qRound(firstVisualFrame / visualIncrementPerPixel) *
-            visualIncrementPerPixel;
-
     const int numVerticesPerLine = 6; // 2 triangles
 
-    const int reserved = numVerticesPerLine * (length + 1);
+    // The axis, plus up to three spans per pixel (see emitCoverageBlend).
+    const int reserved = numVerticesPerLine * (3 * length + 1);
 
     m_vertices.clear();
     m_vertices.reserve(reserved);
@@ -112,19 +110,23 @@ void WaveformRendererRGB::paintGL() {
     m_colors.addForRectangle(
             static_cast<float>(m_axesColor_r),
             static_cast<float>(m_axesColor_g),
-            static_cast<float>(m_axesColor_b));
+            static_cast<float>(m_axesColor_b),
+            1.f);
 
-    const double maxSamplingRange = visualIncrementPerPixel / 2.0;
+    // Bite DJ: columns on a grid fixed to the track, blended for the
+    // sub-pixel part of the scroll (see subpixelscroll.h). One column more
+    // than there are pixels, since the last pixel blends towards it.
+    const SubPixelColumns grid = subPixelColumns(firstVisualFrame, visualIncrementPerPixel);
+    m_columns.resize(length + 1);
 
-    for (int pos = 0; pos < length; ++pos) {
-        const int visualFrameStart = std::lround(xVisualFrame - maxSamplingRange);
-        const int visualFrameStop = std::lround(xVisualFrame + maxSamplingRange);
-
-        const int visualIndexStart = std::max(visualFrameStart * 2, 0);
-        const int visualIndexStop =
-                std::min(std::max(visualFrameStop, visualFrameStart + 1) * 2, dataSize - 1);
-
-        const float fpos = static_cast<float>(pos);
+    for (int pos = 0; pos <= length; ++pos) {
+        int visualIndexStart;
+        int visualIndexStop;
+        subPixelColumnIndexRange(grid.firstColumn + pos,
+                visualIncrementPerPixel,
+                dataSize,
+                &visualIndexStart,
+                &visualIndexStop);
 
         // Find the max values for low, mid, high and all in the waveform data.
         // - Max of left and right
@@ -195,24 +197,45 @@ void WaveformRendererRGB::paintGL() {
             blue *= normFactor;
         }
 
-        // Lines are thin rectangles
-        m_vertices.addRectangle(fpos - 0.5f,
-                halfBreadth - heightFactor * maxAllChn[0],
-                fpos + 0.5f,
-                m_isSlipRenderer ? halfBreadth : halfBreadth + heightFactor * maxAllChn[1]);
-        m_colors.addForRectangle(red, green, blue);
-
-        xVisualFrame += visualIncrementPerPixel;
+        m_columns[pos] = Column{halfBreadth - heightFactor * maxAllChn[0],
+                m_isSlipRenderer ? halfBreadth : halfBreadth + heightFactor * maxAllChn[1],
+                red,
+                green,
+                blue};
     }
 
-    DEBUG_ASSERT(reserved == m_vertices.size());
-    DEBUG_ASSERT(reserved == m_colors.size());
+    const float t = grid.fraction;
+    for (int pos = 0; pos < length; ++pos) {
+        const Column& a = m_columns[pos];
+        const Column& b = m_columns[pos + 1];
+        const float fpos = static_cast<float>(pos);
+        // Lines are one pixel wide rectangles, split into the spans the
+        // two columns either side of the pixel cover.
+        emitCoverageBlend(a.top,
+                a.bottom,
+                b.top,
+                b.bottom,
+                t,
+                [&](float top, float bottom, float colourMix, float alpha) {
+                    m_vertices.addRectangle(fpos, top, fpos + 1.f, bottom);
+                    m_colors.addForRectangle(lerp(a.red, b.red, colourMix),
+                            lerp(a.green, b.green, colourMix),
+                            lerp(a.blue, b.blue, colourMix),
+                            alpha);
+                });
+    }
+
+    DEBUG_ASSERT(reserved >= m_vertices.size());
+    DEBUG_ASSERT(m_colors.size() == m_vertices.size());
 
     const QMatrix4x4 matrix = matrixForWidgetGeometry(m_waveformRenderer, true);
 
     const int matrixLocation = m_shader.matrixLocation();
     const int positionLocation = m_shader.positionLocation();
     const int colorLocation = m_shader.colorLocation();
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     m_shader.bind();
     m_shader.enableAttributeArray(positionLocation);
@@ -223,7 +246,7 @@ void WaveformRendererRGB::paintGL() {
     m_shader.setAttributeArray(
             positionLocation, GL_FLOAT, m_vertices.constData(), 2);
     m_shader.setAttributeArray(
-            colorLocation, GL_FLOAT, m_colors.constData(), 3);
+            colorLocation, GL_FLOAT, m_colors.constData(), 4);
 
     glDrawArrays(GL_TRIANGLES, 0, m_vertices.size());
 

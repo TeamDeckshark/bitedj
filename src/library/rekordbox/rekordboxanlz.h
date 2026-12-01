@@ -2,6 +2,7 @@
 
 #include <QString>
 #include <QStringList>
+#include <vector>
 
 #include "audio/types.h"
 #include "track/beats.h"
@@ -58,6 +59,30 @@ QStringList readAnalyzeFiles(TrackPointer track,
 BeatsPointer readBeatGrid(const QString& anlzPath,
         audio::SampleRate sampleRate,
         int timingOffset);
+
+/// One column of rekordbox's scrolling waveform, in the bands Bite DJ's own
+/// waveform uses, each 0-255. Rekordbox stores 150 columns a second.
+struct WaveformColumn {
+    unsigned char low = 0;
+    unsigned char mid = 0;
+    unsigned char high = 0;
+    unsigned char all = 0;
+};
+constexpr double kWaveformColumnsPerSecond = 150.0;
+
+/// Rekordbox's scrolling waveform for the track whose ANLZ `.DAT` is at
+/// `anlzPath`, read from the `.EXT` next to it, which a load reads anyway for
+/// the cues: the colour waveform (PWV5) if there is one, else the blue one
+/// (PWV3). Empty when the export has neither (no `.EXT`, or an old rekordbox).
+/// Throws if the file cannot be parsed.
+///
+/// PWV5 is a big-endian 16-bit word per column: red, green and blue in 3 bits
+/// each, then a 5-bit height. The height becomes `all`, and the colour is
+/// spread over low (red), mid (green) and high (blue) with its brightest
+/// channel at the full height, which the RGB renderers turn back into roughly
+/// rekordbox's colour. PWV3 is a byte per column, a 5-bit height under a 3-bit
+/// whiteness, and has no bands, so all four get the height.
+std::vector<WaveformColumn> readScrollWaveform(const QString& anlzPath);
 
 /// Milliseconds to take off every rekordbox timestamp (cues, loops, beats) for
 /// the audio file at `location`, because rekordbox's MP3 decoder and ours do

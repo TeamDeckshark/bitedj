@@ -41,9 +41,12 @@ namespace mixxx {
 ///
 /// The callback side is lock-free and allocation-free: two clock reads and
 /// two getrusage() calls per callback, and a record pushed onto a
-/// single-producer ring when the callback was slow. The ring is drained and
-/// logged from the main thread by drainAndLog(), every 5 s, next to the
-/// underrun count.
+/// single-producer ring when the output was at risk: the callback started
+/// late, started with little audio queued, or ran past what was queued. The
+/// ring is drained and logged from the main thread by drainAndLog(), every
+/// 5 s, next to the underrun count, with a summary line. A callback that only
+/// ran long, with enough queued to absorb it, is just counted; those counts
+/// are logged with the next callback at risk, or once a minute.
 ///
 /// Linux only; the calls are no-ops elsewhere. One device at a time (the
 /// clock reference) may call the callback hooks.
@@ -66,7 +69,7 @@ void markOutputDone();
 /// Engine thread, last thing in the callback.
 void callbackEnd();
 
-/// Main thread: logs the slow callbacks recorded since the last call.
+/// Main thread: logs the callbacks at risk recorded since the last call.
 void drainAndLog();
 
 } // namespace EngineCallbackProfiler

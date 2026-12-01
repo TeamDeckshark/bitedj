@@ -7,6 +7,7 @@
 #include <QPainter>
 #include <QPen>
 #include <QVBoxLayout>
+#include <algorithm>
 #include <cmath>
 
 #include "analyzer/analyzerprogress.h"
@@ -41,6 +42,10 @@ constexpr int kBeatsPerBar = 4;
 // downbeats are left.
 constexpr double kMinBeatLineSpacingPx = 6.0;
 constexpr int kMaxBeatLineStride = 1024;
+// Beat lines are only a short tick at the top edge (the left edge of a
+// vertical overview), not the full height, so the grid never hides the cue
+// marks drawn over the waveform.
+constexpr double kBeatLineLengthPx = 8.0;
 
 int positiveModulo(int value, int modulus) {
     return ((value % modulus) + modulus) % modulus;
@@ -162,6 +167,7 @@ void WOverview::setup(const QDomNode& node, const SkinContext& context) {
     if (okay) {
         m_iLabelFontSize = labelFontSize;
     }
+    m_bSolidMarkLabels = context.selectBool(node, "SolidMarkLabels", false);
 
     // Clear the background pixmap, if it exists.
     m_backgroundPixmap = QPixmap();
@@ -328,14 +334,28 @@ void WOverview::slotWaveformSummaryUpdated() {
     if (!pTrack) {
         return;
     }
+    const ConstWaveformPointer pPrevious = m_pWaveform;
     m_pWaveform = pTrack->getWaveformSummary();
     if (m_pWaveform) {
+        // Bite DJ: rekordbox's waveform and Bite DJ's replace each other
+        // without a null in between (RekordboxWaveform), so a different one
+        // starts the pixmap over instead of drawing over the old one.
+        if (m_pWaveform != pPrevious) {
+            m_waveformSourceImage = QImage();
+            m_actualCompletion = 0;
+            m_waveformPeak = -1.0;
+            m_pixmapDone = false;
+        }
         // If the waveform is already complete, just draw it.
         if (m_pWaveform->getCompletion() == m_pWaveform->getDataSize()) {
             m_actualCompletion = 0;
             if (drawNextPixmapPart()) {
                 update();
             }
+        } else if (drawNextPixmapPart()) {
+            // Bite DJ: rekordbox's is filled in place as the track is read
+            // into memory, and set again each time it grows.
+            update();
         }
     } else {
         // Null waveform pointer means waveform was cleared.
@@ -506,19 +526,11 @@ void WOverview::updateCues(const QList<CuePointer> &loadedCues) {
             if ((currentCue->getType() == mixxx::CueType::HotCue ||
                         currentCue->getType() == mixxx::CueType::Loop) &&
                     hotcueNumber != Cue::kNoHotCue) {
-                // Prepend the skin-defined hotcue prefix to hotcues' labels.
-                // This falls back to the hotcue number when no prefix is set.
-                QString newLabel = currentCue->getLabel();
-                if (newLabel.isEmpty()) {
-                    newLabel = pMark->hotcueLabelPrefix();
-                } else {
-                    newLabel = QString("%1: %2")
-                                       .arg(pMark->hotcueLabelPrefix(), newLabel);
-                }
-
-                if (pMark->m_text != newLabel) {
-                    pMark->m_text = newLabel;
-                }
+                // An annotated cue (a rekordbox comment, say) is labelled
+                // with its annotation in place of the slot name; otherwise
+                // with the skin's slot name, or the hotcue number without one.
+                pMark->m_text = currentCue->getLabel();
+                pMark->m_text = pMark->displayText();
             }
         }
     }
@@ -876,6 +888,7 @@ void WOverview::drawBeats(QPainter* pPainter, const float offset, const float ga
     QVector<QLineF> beatLines;
     QVector<QLineF> downbeatLines;
     const double maxPosition = length() - 1;
+    const double lineLength = kBeatLineLengthPx * m_scaleFactor;
     for (const GridBeat& beat : m_beats) {
         if (positiveModulo(beat.index, stride) != 0) {
             continue;
@@ -890,9 +903,15 @@ void WOverview::drawBeats(QPainter* pPainter, const float offset, const float ga
                 ? downbeatLines
                 : beatLines;
         if (m_orientation == Qt::Horizontal) {
-            lines.append(QLineF(position, 0.0, position, height()));
+            lines.append(QLineF(position,
+                    0.0,
+                    position,
+                    std::min<double>(lineLength, height())));
         } else {
-            lines.append(QLineF(0.0, position, width(), position));
+            lines.append(QLineF(0.0,
+                    position,
+                    std::min<double>(lineLength, width()),
+                    position));
         }
     }
 
@@ -1013,6 +1032,16 @@ void WOverview::drawRangeMarks(QPainter* pPainter, const float& offset, const fl
     }
 }
 
+qreal WOverview::visibleBreadth() const {
+    // visibleRegion() is the widget minus whatever its ancestors clip off. It
+    // is empty while hidden, and then the full height is the only answer.
+    const QRect visible = visibleRegion().boundingRect();
+    if (visible.isEmpty()) {
+        return height();
+    }
+    return visible.bottom() + 1;
+}
+
 void WOverview::drawMarks(QPainter* pPainter, const float offset, const float gain) {
     QFont markerFont = pPainter->font();
     markerFont.setPixelSize(static_cast<int>(m_iLabelFontSize * m_scaleFactor));
@@ -1128,12 +1157,16 @@ void WOverview::drawMarks(QPainter* pPainter, const float offset, const float ga
                     textPoint.setX(markPosition + 1.5);
                 }
 
+                // Against the part of the strip that is on screen: a skin may
+                // clip the overview to its top half (BiteDJ's deck strip),
+                // which would put bottom-aligned labels out of sight.
+                const qreal visibleHeight = visibleBreadth();
                 if (valign == Qt::AlignTop) {
                     textPoint.setY(fontMetrics.height());
                 } else if (valign == Qt::AlignVCenter) {
-                    textPoint.setY((textRect.height() + height()) / 2);
+                    textPoint.setY((textRect.height() + visibleHeight) / 2);
                 } else { // AlignBottom
-                    textPoint.setY(float(height()) - 0.5f);
+                    textPoint.setY(visibleHeight - 0.5);
                 }
             } else { // Vertical
                 if (halign == Qt::AlignLeft) {
@@ -1153,12 +1186,19 @@ void WOverview::drawMarks(QPainter* pPainter, const float offset, const float ga
                 }
             }
 
+            QColor labelText = m_labelTextColor;
+            QColor labelBackground = m_labelBackgroundColor;
+            if (m_bSolidMarkLabels) {
+                labelBackground = pMark->fillColor();
+                labelBackground.setAlpha(255);
+                labelText = pMark->labelColor();
+            }
             pMark->m_label.prerender(textPoint,
                     QPixmap(),
                     text,
                     markerFont,
-                    m_labelTextColor,
-                    m_labelBackgroundColor,
+                    labelText,
+                    labelBackground,
                     width(),
                     devicePixelRatioF());
         }

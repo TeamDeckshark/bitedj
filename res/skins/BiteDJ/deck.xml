@@ -83,11 +83,11 @@
                   <Transform><Not/></Transform>
                 </Connection>
               </WidgetGroup>
-              <!-- Opens the cue drawer on this deck. One press both selects
-                   the deck and switches the bottom row to the pads, because
-                   the trigger CO is what the drawer's WidgetStack keys on.
-                   deck.xml is also used by the Browse tab, which has no
-                   drawer, so the chip is overview-only. -->
+              <!-- Open the cue / loop / jump drawer on this deck. One press
+                   both selects the deck and switches the bottom row to the
+                   pads, because the trigger CO is what the drawer's
+                   WidgetStack keys on. deck.xml is also used by the Browse
+                   tab, which has no drawer, so the chips are overview-only. -->
               <WidgetGroup>
                 <ObjectName>DeckCueChipWrapper</ObjectName>
                 <Layout>horizontal</Layout>
@@ -95,7 +95,7 @@
                 <Children>
                   <PushButton>
                     <ObjectName>DeckCueChip</ObjectName>
-                    <Size>44f,20f</Size>
+                    <Size>40f,20f</Size>
                     <NumberStates>2</NumberStates>
                     <State>
                       <Number>0</Number>
@@ -108,6 +108,42 @@
                     <LeftClickIsPushButton>true</LeftClickIsPushButton>
                     <Connection>
                       <ConfigKey>[Skin],cue_deck<Variable name="channel"/></ConfigKey>
+                      <EmitOnDownPress>true</EmitOnDownPress>
+                    </Connection>
+                  </PushButton>
+                  <PushButton>
+                    <ObjectName>DeckCueChip</ObjectName>
+                    <Size>48f,20f</Size>
+                    <NumberStates>2</NumberStates>
+                    <State>
+                      <Number>0</Number>
+                      <Text>Loop</Text>
+                    </State>
+                    <State>
+                      <Number>1</Number>
+                      <Text>Loop</Text>
+                    </State>
+                    <LeftClickIsPushButton>true</LeftClickIsPushButton>
+                    <Connection>
+                      <ConfigKey>[Skin],loop_deck<Variable name="channel"/></ConfigKey>
+                      <EmitOnDownPress>true</EmitOnDownPress>
+                    </Connection>
+                  </PushButton>
+                  <PushButton>
+                    <ObjectName>DeckCueChip</ObjectName>
+                    <Size>48f,20f</Size>
+                    <NumberStates>2</NumberStates>
+                    <State>
+                      <Number>0</Number>
+                      <Text>Jump</Text>
+                    </State>
+                    <State>
+                      <Number>1</Number>
+                      <Text>Jump</Text>
+                    </State>
+                    <LeftClickIsPushButton>true</LeftClickIsPushButton>
+                    <Connection>
+                      <ConfigKey>[Skin],jump_deck<Variable name="channel"/></ConfigKey>
                       <EmitOnDownPress>true</EmitOnDownPress>
                     </Connection>
                   </PushButton>
@@ -475,6 +511,11 @@
             <!-- Beat grid, in the scrolling waveform's colours (waveform.xml). -->
             <BeatColor>#999</BeatColor>
             <BeatDownbeatColor>#f15921</BeatDownbeatColor>
+            <!-- Cue labels on an opaque chip of the cue's colour, hung right of
+                 their mark like a flag (hot cues along the top, memory cues
+                 along the bottom of the visible half), so a long comment is
+                 cut short at the next mark rather than covering it. -->
+            <SolidMarkLabels>true</SolidMarkLabels>
             <Mark>
               <Control>cue_point</Control>
               <Color>#eb870f</Color>
@@ -490,56 +531,56 @@
               <Text>A</Text>
               <Color>#f44040</Color>
               <TextColor>#f44040</TextColor>
-              <Align>top</Align>
+              <Align>top|right</Align>
             </Mark>
             <Mark>
               <Hotcue>2</Hotcue>
               <Text>B</Text>
               <Color>#0ddcf2</Color>
               <TextColor>#0ddcf2</TextColor>
-              <Align>top</Align>
+              <Align>top|right</Align>
             </Mark>
             <Mark>
               <Hotcue>3</Hotcue>
               <Text>C</Text>
               <Color>#a5df13</Color>
               <TextColor>#a5df13</TextColor>
-              <Align>top</Align>
+              <Align>top|right</Align>
             </Mark>
             <Mark>
               <Hotcue>4</Hotcue>
               <Text>D</Text>
               <Color>#9d4cfd</Color>
               <TextColor>#9d4cfd</TextColor>
-              <Align>top</Align>
+              <Align>top|right</Align>
             </Mark>
             <Mark>
               <Hotcue>5</Hotcue>
               <Text>E</Text>
               <Color>#3fec2b</Color>
               <TextColor>#3fec2b</TextColor>
-              <Align>top</Align>
+              <Align>top|right</Align>
             </Mark>
             <Mark>
               <Hotcue>6</Hotcue>
               <Text>F</Text>
               <Color>#e6681c</Color>
               <TextColor>#e6681c</TextColor>
-              <Align>top</Align>
+              <Align>top|right</Align>
             </Mark>
             <Mark>
               <Hotcue>7</Hotcue>
               <Text>G</Text>
               <Color>#2749c8</Color>
               <TextColor>#2749c8</TextColor>
-              <Align>top</Align>
+              <Align>top|right</Align>
             </Mark>
             <Mark>
               <Hotcue>8</Hotcue>
               <Text>H</Text>
               <Color>#c7b205</Color>
               <TextColor>#c7b205</TextColor>
-              <Align>top</Align>
+              <Align>top|right</Align>
             </Mark>
             <!-- Memory cue bank (slots 17-26, chronological). Bottom-aligned
                  so a glance separates them from the hot cues on top; they sit
@@ -550,70 +591,70 @@
               <Text>M1</Text>
               <Color>#9aa0a6</Color>
               <TextColor>#9aa0a6</TextColor>
-              <Align>bottom</Align>
+              <Align>bottom|right</Align>
             </Mark>
             <Mark>
               <Hotcue>18</Hotcue>
               <Text>M2</Text>
               <Color>#9aa0a6</Color>
               <TextColor>#9aa0a6</TextColor>
-              <Align>bottom</Align>
+              <Align>bottom|right</Align>
             </Mark>
             <Mark>
               <Hotcue>19</Hotcue>
               <Text>M3</Text>
               <Color>#9aa0a6</Color>
               <TextColor>#9aa0a6</TextColor>
-              <Align>bottom</Align>
+              <Align>bottom|right</Align>
             </Mark>
             <Mark>
               <Hotcue>20</Hotcue>
               <Text>M4</Text>
               <Color>#9aa0a6</Color>
               <TextColor>#9aa0a6</TextColor>
-              <Align>bottom</Align>
+              <Align>bottom|right</Align>
             </Mark>
             <Mark>
               <Hotcue>21</Hotcue>
               <Text>M5</Text>
               <Color>#9aa0a6</Color>
               <TextColor>#9aa0a6</TextColor>
-              <Align>bottom</Align>
+              <Align>bottom|right</Align>
             </Mark>
             <Mark>
               <Hotcue>22</Hotcue>
               <Text>M6</Text>
               <Color>#9aa0a6</Color>
               <TextColor>#9aa0a6</TextColor>
-              <Align>bottom</Align>
+              <Align>bottom|right</Align>
             </Mark>
             <Mark>
               <Hotcue>23</Hotcue>
               <Text>M7</Text>
               <Color>#9aa0a6</Color>
               <TextColor>#9aa0a6</TextColor>
-              <Align>bottom</Align>
+              <Align>bottom|right</Align>
             </Mark>
             <Mark>
               <Hotcue>24</Hotcue>
               <Text>M8</Text>
               <Color>#9aa0a6</Color>
               <TextColor>#9aa0a6</TextColor>
-              <Align>bottom</Align>
+              <Align>bottom|right</Align>
             </Mark>
             <Mark>
               <Hotcue>25</Hotcue>
               <Text>M9</Text>
               <Color>#9aa0a6</Color>
               <TextColor>#9aa0a6</TextColor>
-              <Align>bottom</Align>
+              <Align>bottom|right</Align>
             </Mark>
             <Mark>
               <Hotcue>26</Hotcue>
               <Text>M10</Text>
               <Color>#9aa0a6</Color>
               <TextColor>#9aa0a6</TextColor>
-              <Align>bottom</Align>
+              <Align>bottom|right</Align>
             </Mark>
             <Mark>
               <Control>loop_start_position</Control>

@@ -4,8 +4,10 @@
 
 #include "control/controlobject.h"
 #include "control/controlobjectscript.h"
+#include "control/controlproxy.h"
 #include "controllers/scripting/legacy/controllerscriptenginelegacy.h"
 #include "controllers/scripting/legacy/scriptconnectionjsproxy.h"
+#include "mixer/decklayer.h"
 #include "mixer/playermanager.h"
 #include "moc_controllerscriptinterfacelegacy.cpp"
 #include "util/fpclassify.h"
@@ -98,6 +100,13 @@ ControllerScriptInterfaceLegacy::ControllerScriptInterfaceLegacy(
         m_vinylBrakeFriction[i] = 0.0;
         m_vinylBrakeActive[i] = false;
     }
+
+    // Bite DJ: the deck pair this mapping's [Channel1] / [Channel2] address
+    // (DeckLayer). Created here, on the controller thread the scripts run on,
+    // so changes are delivered there. Missing in tests and stock: layer 0.
+    m_pDeckLayer = new ControlProxy(DeckLayer::kDeckLayerKey, this, ControlFlag::NoAssertIfMissing);
+    m_pDeckLayer->connectValueChanged(this, &ControllerScriptInterfaceLegacy::slotDeckLayerChanged);
+    m_deckLayer = static_cast<int>(m_pDeckLayer->get());
 }
 
 ControllerScriptInterfaceLegacy::~ControllerScriptInterfaceLegacy() {
@@ -159,6 +168,89 @@ ControlObjectScript* ControllerScriptInterfaceLegacy::getControlObjectScript(
     return coScript;
 }
 
+ControlObjectScript* ControllerScriptInterfaceLegacy::getVirtualControlObjectScript(
+        const QString& group, const QString& name) {
+    const ConfigKey key = DeckLayer::remapKey(ConfigKey(group, name), m_deckLayer);
+    return getControlObjectScript(key.group, key.item);
+}
+
+int ControllerScriptInterfaceLegacy::physicalDeck(int deck) const {
+    return DeckLayer::remapDeck(deck, m_deckLayer);
+}
+
+bool ControllerScriptInterfaceLegacy::isPlatterHeld(int deck) const {
+    if (deck < 0 || deck >= m_dx.size() || m_dx[deck] == 0.0) {
+        return false;
+    }
+    // A run-out (ramp, brake, spinback, soft start, vinyl-brake coast) is a
+    // platter that has been let go of; only a scratch with none of those is
+    // one still under the DJ's hand.
+    return !m_ramp[deck] && !m_brakeActive[deck] && !m_spinbackActive[deck] &&
+            !m_softStartActive[deck] && !m_vinylBrakeActive[deck];
+}
+
+void ControllerScriptInterfaceLegacy::slotDeckLayerChanged(double value) {
+    const int layer = static_cast<int>(value);
+    if (layer == m_deckLayer) {
+        return;
+    }
+    const int from = m_deckLayer;
+    // The decks a side moved off or onto; the rest are untouched.
+    const int switched = DeckLayer::decksChangedBy(from, layer);
+
+    // A wheel held down across the switch would otherwise leave its old deck
+    // scratching for good: the release that follows goes to the new deck.
+    // Let it go the way a lift-off does (ramp, or the vinyl brake's coast).
+    for (int side = 1; side <= 2; ++side) {
+        const int deck = DeckLayer::remapDeck(side, from);
+        if (deck != DeckLayer::remapDeck(side, layer) && isPlatterHeld(deck)) {
+            scratchDisablePhysical(deck, true);
+        }
+    }
+
+    m_deckLayer = layer;
+
+    // Move every connection the script made on a virtual deck to the deck it
+    // now means. The connection keeps its virtual key, so its callback goes on
+    // receiving the group the script asked for (and lights the controller's
+    // side it always lit), and a later disconnect() finds it through the same
+    // remap. Collected first and called after: a callback may well connect or
+    // disconnect, and the cache must not change under the loop.
+    struct Moved {
+        ScriptConnection connection;
+        ControlObjectScript* pTo;
+    };
+    QList<Moved> moved;
+    const QList<ControlObjectScript*> scripts = m_controlCache.values();
+    for (ControlObjectScript* pFrom : scripts) {
+        const QVector<ScriptConnection> connections = pFrom->scriptConnections();
+        for (const ScriptConnection& connection : connections) {
+            const ConfigKey to = DeckLayer::remapKey(connection.key, layer);
+            if (to == pFrom->getKey()) {
+                continue;
+            }
+            ControlObjectScript* pTo = getControlObjectScript(to.group, to.item);
+            if (pTo == nullptr) {
+                continue;
+            }
+            pFrom->removeScriptConnection(connection);
+            pTo->addScriptConnection(connection);
+            moved.append(Moved{connection, pTo});
+        }
+    }
+
+    // The faders and knobs stay where they were left for the other deck.
+    m_st.ignoreNextIf([switched](const ConfigKey& key) {
+        return DeckLayer::namesDecks(key, switched);
+    });
+
+    // Repaint: every moved callback hears its new deck's value once, the way
+    // a mapping's init() triggers its connections to light the controller.
+    for (const Moved& m : std::as_const(moved)) {
+        m.connection.executeCallback(m.pTo->get());
+    }
+}
+
 QJSValue ControllerScriptInterfaceLegacy::getSetting(const QString& name) {
     VERIFY_OR_DEBUG_ASSERT(m_pScriptEngineLegacy) {
         return QJSValue::UndefinedValue;
@@ -183,7 +275,7 @@ QJSValue ControllerScriptInterfaceLegacy::getSetting(const QString& name) {
 }
 
 double ControllerScriptInterfaceLegacy::getValue(const QString& group, const QString& name) {
-    ControlObjectScript* coScript = getControlObjectScript(group, name);
+    ControlObjectScript* coScript = getVirtualControlObjectScript(group, name);
     if (coScript == nullptr) {
         m_pScriptEngineLegacy->logOrThrowError(
                 QStringLiteral("Unknown control (%1, %2) returning 0.0")
@@ -202,7 +294,7 @@ void ControllerScriptInterfaceLegacy::setValue(
         return;
     }
 
-    ControlObjectScript* coScript = getControlObjectScript(group, name);
+    ControlObjectScript* coScript = getVirtualControlObjectScript(group, name);
 
     if (coScript != nullptr) {
         ControlObject* pControl = ControlObject::getControl(
@@ -216,7 +308,7 @@ void ControllerScriptInterfaceLegacy::setValue(
 }
 
 double ControllerScriptInterfaceLegacy::getParameter(const QString& group, const QString& name) {
-    ControlObjectScript* coScript = getControlObjectScript(group, name);
+    ControlObjectScript* coScript = getVirtualControlObjectScript(group, name);
     if (coScript == nullptr) {
         m_pScriptEngineLegacy->logOrThrowError(
                 QStringLiteral("Unknown control (%1, %2) returning 0.0")
@@ -235,7 +327,7 @@ void ControllerScriptInterfaceLegacy::setParameter(
         return;
     }
 
-    ControlObjectScript* coScript = getControlObjectScript(group, name);
+    ControlObjectScript* coScript = getVirtualControlObjectScript(group, name);
 
     if (coScript != nullptr) {
         ControlObject* pControl = ControlObject::getControl(
@@ -255,7 +347,7 @@ double ControllerScriptInterfaceLegacy::getParameterForValue(
         return 0.0;
     }
 
-    ControlObjectScript* coScript = getControlObjectScript(group, name);
+    ControlObjectScript* coScript = getVirtualControlObjectScript(group, name);
 
     if (coScript == nullptr) {
         m_pScriptEngineLegacy->logOrThrowError(
@@ -268,14 +360,14 @@ double ControllerScriptInterfaceLegacy::getParameterForValue(
 }
 
 void ControllerScriptInterfaceLegacy::reset(const QString& group, const QString& name) {
-    ControlObjectScript* coScript = getControlObjectScript(group, name);
+    ControlObjectScript* coScript = getVirtualControlObjectScript(group, name);
     if (coScript != nullptr) {
         coScript->reset();
     }
 }
 
 double ControllerScriptInterfaceLegacy::getDefaultValue(const QString& group, const QString& name) {
-    ControlObjectScript* coScript = getControlObjectScript(group, name);
+    ControlObjectScript* coScript = getVirtualControlObjectScript(group, name);
 
     if (coScript == nullptr) {
         m_pScriptEngineLegacy->logOrThrowError(
@@ -289,7 +381,7 @@ double ControllerScriptInterfaceLegacy::getDefaultValue(const QString& group, co
 
 double ControllerScriptInterfaceLegacy::getDefaultParameter(
         const QString& group, const QString& name) {
-    ControlObjectScript* coScript = getControlObjectScript(group, name);
+    ControlObjectScript* coScript = getVirtualControlObjectScript(group, name);
 
     if (coScript == nullptr) {
         m_pScriptEngineLegacy->logOrThrowError(
@@ -318,7 +410,7 @@ QJSValue ControllerScriptInterfaceLegacy::makeConnectionInternal(
         return QJSValue();
     }
 
-    ControlObjectScript* coScript = getControlObjectScript(group, name);
+    ControlObjectScript* coScript = getVirtualControlObjectScript(group, name);
     if (coScript == nullptr) {
         // The test setups do not run all of Mixxx, so ControlObjects not
         // existing during tests is okay.
@@ -358,7 +450,7 @@ QJSValue ControllerScriptInterfaceLegacy::makeConnectionInternal(
 bool ControllerScriptInterfaceLegacy::removeScriptConnection(
         const ScriptConnection& connection) {
     ControlObjectScript* coScript =
-            getControlObjectScript(connection.key.group, connection.key.item);
+            getVirtualControlObjectScript(connection.key.group, connection.key.item);
 
     if (m_pScriptEngineLegacy->jsEngine() == nullptr || coScript == nullptr) {
         return false;
@@ -374,7 +466,7 @@ void ControllerScriptInterfaceLegacy::triggerScriptConnection(
     }
 
     ControlObjectScript* coScript =
-            getControlObjectScript(connection.key.group, connection.key.item);
+            getVirtualControlObjectScript(connection.key.group, connection.key.item);
     if (coScript == nullptr) {
         m_pScriptEngineLegacy->logOrThrowError(QStringLiteral(
                 "Script tried to trigger (%1, %2) which is non-existent.")
@@ -417,7 +509,7 @@ QJSValue ControllerScriptInterfaceLegacy::connectControl(const QString& group,
 
     auto pJsEngine = m_pScriptEngineLegacy->jsEngine();
 
-    ControlObjectScript* coScript = getControlObjectScript(group, name);
+    ControlObjectScript* coScript = getVirtualControlObjectScript(group, name);
     // This check is redundant with makeConnection, but the
     // ControlObjectScript is also needed here to check for duplicate connections.
     if (coScript == nullptr) {
@@ -516,7 +608,7 @@ QJSValue ControllerScriptInterfaceLegacy::connectControl(const QString& group,
 }
 
 void ControllerScriptInterfaceLegacy::trigger(const QString& group, const QString& name) {
-    ControlObjectScript* coScript = getControlObjectScript(group, name);
+    ControlObjectScript* coScript = getVirtualControlObjectScript(group, name);
     if (coScript == nullptr) {
         m_pScriptEngineLegacy->logOrThrowError(QStringLiteral(
                 "Script tried to trigger (%1, %2) which is non-existent.")
@@ -631,22 +723,32 @@ void ControllerScriptInterfaceLegacy::timerEvent(QTimerEvent* event) {
 
 void ControllerScriptInterfaceLegacy::softTakeover(
         const QString& group, const QString& name, bool set) {
-    ControlObject* pControl = ControlObject::getControl(
-            ConfigKey(group, name), ControlFlag::AllowMissingOrInvalid);
-    if (!pControl) {
-        return;
-    }
-    if (set) {
-        m_st.enable(pControl);
-    } else {
-        m_st.disable(pControl);
+    // Bite DJ: on every deck its side can be put on (DeckLayer). A mapping
+    // sets this up once, in init(), for a layer that may not be the one in use
+    // when the fader is moved; for any other control all keys are the same.
+    // Both sides on deck N is never a real layer, but it maps a key naming
+    // either side's deck onto deck N, which is all this needs.
+    for (int deck = 1; deck <= 4; ++deck) {
+        const int layer = DeckLayer::encodeLayer(deck, deck);
+        ControlObject* pControl = ControlObject::getControl(
+                DeckLayer::remapKey(ConfigKey(group, name), layer),
+                ControlFlag::AllowMissingOrInvalid);
+        if (!pControl) {
+            continue;
+        }
+        if (set) {
+            m_st.enable(pControl);
+        } else {
+            m_st.disable(pControl);
+        }
     }
 }
 
 void ControllerScriptInterfaceLegacy::softTakeoverIgnoreNextValue(
         const QString& group, const QString& name) {
     ControlObject* pControl = ControlObject::getControl(
-            ConfigKey(group, name), ControlFlag::AllowMissingOrInvalid);
+            DeckLayer::remapKey(ConfigKey(group, name), m_deckLayer),
+            ControlFlag::AllowMissingOrInvalid);
     if (!pControl) {
         return;
     }
@@ -712,6 +814,7 @@ void ControllerScriptInterfaceLegacy::scratchEnable(int deck,
         double alpha,
         double beta,
         bool ramp) {
+    deck = physicalDeck(deck);
     // If we're already scratching this deck, override that with this request
     if (static_cast<bool>(m_dx[deck])) {
         //qCDebug(m_logger) << "Already scratching deck" << deck << ". Overriding.";
@@ -787,6 +890,7 @@ void ControllerScriptInterfaceLegacy::scratchEnable(int deck,
 }
 
 void ControllerScriptInterfaceLegacy::scratchTick(int deck, int interval) {
+    deck = physicalDeck(deck);
     m_lastMovement[deck] = mixxx::Time::elapsed();
     m_intervalAccumulator[deck] += interval;
 }
@@ -932,6 +1036,10 @@ void ControllerScriptInterfaceLegacy::scratchProcess(int timerId) {
 }
 
 void ControllerScriptInterfaceLegacy::scratchDisable(int deck, bool ramp) {
+    scratchDisablePhysical(physicalDeck(deck), ramp);
+}
+
+void ControllerScriptInterfaceLegacy::scratchDisablePhysical(int deck, bool ramp) {
     // PlayerManager::groupForDeck is 0-indexed.
     QString group = PlayerManager::groupForDeck(deck - 1);
 
@@ -1068,9 +1176,11 @@ void ControllerScriptInterfaceLegacy::endVinylBrake(int deck, int timerId) {
 }
 
 bool ControllerScriptInterfaceLegacy::isScratching(int deck) {
+    deck = physicalDeck(deck);
     // PlayerManager::groupForDeck is 0-indexed.
     QString group = PlayerManager::groupForDeck(deck - 1);
-    return getValue(group, "scratch2_enable") > 0;
+    ControlObjectScript* pScratch2Enable = getControlObjectScript(group, "scratch2_enable");
+    return pScratch2Enable != nullptr && pScratch2Enable->get() > 0;
 }
 
 void ControllerScriptInterfaceLegacy::spinback(
@@ -1083,6 +1193,7 @@ void ControllerScriptInterfaceLegacy::spinback(
 void ControllerScriptInterfaceLegacy::brake(int deck, bool activate, double factor, double rate) {
     qDebug() << "ControllerEngine::brake(deck:" << deck << ", activate:" << activate
              << ", factor:" << factor << ", rate:" << rate;
+    deck = physicalDeck(deck);
     // PlayerManager::groupForDeck is 0-indexed.
     const QString group = PlayerManager::groupForDeck(deck - 1);
     // A script-driven brake takes the deck over from any vinyl-brake coast that
@@ -1172,6 +1283,7 @@ void ControllerScriptInterfaceLegacy::brake(int deck, bool activate, double fact
 void ControllerScriptInterfaceLegacy::softStart(int deck, bool activate, double factor) {
     qDebug() << "ControllerEngine::softStart(deck:" << deck << ", activate:" << activate
              << ", factor:" << factor;
+    deck = physicalDeck(deck);
     // PlayerManager::groupForDeck is 0-indexed.
     const QString group = PlayerManager::groupForDeck(deck - 1);
 

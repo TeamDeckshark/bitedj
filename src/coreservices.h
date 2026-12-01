@@ -30,7 +30,9 @@ class ControllerSettings;
 class SystemSettings;
 class CharacterPriority;
 class CrossfaderAssignLock;
+class DeckLayer;
 class HighContrast;
+class WaveformOrientation;
 
 namespace mixxx {
 
@@ -158,6 +160,7 @@ class CoreServices : public QObject {
     std::unique_ptr<Notifications> m_pNotifications;
     std::unique_ptr<AudioDeviceSettings> m_pAudioDeviceSettings;
     std::unique_ptr<CrossfaderAssignLock> m_pCrossfaderAssignLock;
+    std::unique_ptr<DeckLayer> m_pDeckLayer;
     std::unique_ptr<ControllerSettings> m_pControllerSettings;
     std::unique_ptr<SystemSettings> m_pSystemSettings;
     // Constructed after SystemSettings, which is what it enumerates and watches
@@ -165,6 +168,7 @@ class CoreServices : public QObject {
     std::unique_ptr<SamplerDrive> m_pSamplerDrive;
     std::unique_ptr<HighContrast> m_pHighContrast;
     std::unique_ptr<CharacterPriority> m_pCharacterPriority;
+    std::unique_ptr<WaveformOrientation> m_pWaveformOrientation;
 
     Timer m_runtime_timer;
     const CmdlineArgs& m_cmdlineArgs;

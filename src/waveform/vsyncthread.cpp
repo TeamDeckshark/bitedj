@@ -3,6 +3,7 @@
 #include "moc_vsyncthread.cpp"
 #include "util/math.h"
 #include "util/performancetimer.h"
+#include "util/rtscheduling.h"
 
 namespace {
 
@@ -46,6 +47,12 @@ VSyncThread::~VSyncThread() {
 
 void VSyncThread::run() {
     QThread::currentThread()->setObjectName("VSyncThread");
+    // Bite DJ: the frame clock. Started with QThread::NormalPriority, i.e.
+    // SCHED_OTHER, so its sleeps used to wake late behind anything busy on
+    // the housekeeping cores while the GUI thread it clocks sat at SCHED_FIFO.
+    // It only sleeps and signals, so ranking it above that thread costs
+    // nothing. See util/rtscheduling.h.
+    mixxx::promoteCurrentThreadToRealtime(mixxx::kRtPrioVSync, "VSync");
 
     m_waitToSwapMicros = m_syncIntervalTimeMicros;
     m_timer.start();

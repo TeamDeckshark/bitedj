@@ -1,8 +1,10 @@
 #pragma once
 
-#include "shaders/rgbshader.h"
+#include "shaders/rgbashader.h"
+#include <vector>
+
 #include "util/class.h"
-#include "waveform/renderers/allshader/rgbdata.h"
+#include "waveform/renderers/allshader/rgbadata.h"
 #include "waveform/renderers/allshader/vertexdata.h"
 #include "waveform/renderers/allshader/waveformrenderersignalbase.h"
 
@@ -23,9 +25,18 @@ class allshader::WaveformRendererRGB final : public allshader::WaveformRendererS
     void paintGL() override;
 
   private:
-    mixxx::RGBShader m_shader;
+    mixxx::RGBAShader m_shader;
     VertexData m_vertices;
-    RGBData m_colors;
+    RGBAData m_colors;
+
+    struct Column {
+        float top;
+        float bottom;
+        float red;
+        float green;
+        float blue;
+    };
+    std::vector<Column> m_columns;
 
     bool m_isSlipRenderer;
 

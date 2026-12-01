@@ -26,6 +26,7 @@
 #include "control/controlproxy.h"
 #include "control/controlpushbutton.h"
 #include "library/dao/fsanalysiscache.h"
+#include "library/dao/fsanalysiswriter.h"
 #include "library/dao/fshistoryworker.h"
 #include "mixer/basetrackplayer.h"
 #include "mixer/loadintoplaying.h"
@@ -96,6 +97,12 @@ const QString kRecordingsSubdir = QStringLiteral("Recordings");
 // failure it is really there for is a start that can never be confirmed at all
 // (no audio device configured, so no callback ever runs).
 constexpr int kRecordingStartTimeoutMs = 5000;
+
+// Settings -> System -> Reset. Mixxx can't wipe its own settings directory
+// while it runs: it holds mixxxdb.sqlite open and rewrites mixxx.cfg (and
+// samplers.xml, effects.xml, ...) on its way out, which would put back most of
+// what a wipe just removed.
+const QString kFactoryResetRequestPath = QStringLiteral("/run/bitedj-factory-reset");
 
 // True when the block device (e.g. "/dev/sda1") sits on the USB device with
 // the given sysfs topology name (e.g. "1-1.5"). Resolved through
@@ -236,6 +243,21 @@ SystemSettings::SystemSettings(UserSettingsPointer pConfig,
             this,
             &SystemSettings::onShutdownRequested);
 
+    // Factory reset: 0/1 arm page, the confirm trigger, and the gate. The gate
+    // starts closed and is opened by the first updateFactoryResetEnabled()
+    // at the end of construction, once the player watches exist.
+    m_pCoFactoryResetArm = std::make_unique<ControlObject>(
+            ConfigKey(kGroup, QStringLiteral("factory_reset_arm")));
+    m_pCoFactoryReset = std::make_unique<ControlObject>(
+            ConfigKey(kGroup, QStringLiteral("factory_reset")));
+    connect(m_pCoFactoryReset.get(),
+            &ControlObject::valueChanged,
+            this,
+            &SystemSettings::onFactoryResetRequested);
+    m_pCoFactoryResetEnabled = std::make_unique<ControlObject>(
+            ConfigKey(kGroup, QStringLiteral("factory_reset_enabled")));
+    m_pCoFactoryResetEnabled->setReadOnly();
+
     // Vinyl/CDJ jog mode (General settings tab). Seeded from the persisted config
     // value and written back on every change so the choice survives restarts. The
     // controller mapping (e.g. Pioneer-DDJ-400-script.js) reads and subscribes to
@@ -348,6 +370,12 @@ SystemSettings::SystemSettings(UserSettingsPointer pConfig,
                 &RecordingManager::isRecording,
                 this,
                 &SystemSettings::onEngineRecordingChanged);
+        // Any recording, not just one this class started: a controller's
+        // record button goes straight to RecordingManager.
+        connect(m_pRecordingManager.get(),
+                &RecordingManager::isRecording,
+                this,
+                &SystemSettings::updateFactoryResetEnabled);
     }
     m_recordingStartWatchdog.setSingleShot(true);
     m_recordingStartWatchdog.setInterval(kRecordingStartTimeoutMs);
@@ -392,6 +420,7 @@ SystemSettings::SystemSettings(UserSettingsPointer pConfig,
     rebuildPlaybackWatches();
     rearmUsbWatches();
     refresh(true);
+    updateFactoryResetEnabled();
 }
 
 SystemSettings::~SystemSettings() {
@@ -745,6 +774,7 @@ void SystemSettings::updateDrivePlaying() {
     // Same inputs, and every caller that can change one can change the other:
     // a track starting, stopping, or being swapped in a running deck.
     warnOnRecordingDriveContention();
+    updateFactoryResetEnabled();
     if (m_drivePlayingCos.empty()) {
         return;
     }
@@ -876,6 +906,8 @@ bool SystemSettings::ejectMountPoint(const QString& mountPoint,
     // still have work outstanding at this point. Bounded, so a stick that has
     // stopped answering delays the eject rather than freezing the unit.
     FsHistoryWorker::flushFilesystem(mountPoint);
+    // Same for the analysis TrackDAO saves to the drive (see FsAnalysisWriter).
+    FsAnalysisWriter::flushFilesystem(mountPoint);
 
     // Close any per-filesystem analysis caches open on this drive. A track that
     // was analyzed from the USB leaves the FsAnalysisCache SQLite connection (and
@@ -899,6 +931,12 @@ bool SystemSettings::ejectMountPoint(const QString& mountPoint,
         // Drain queued track-release / cache-eviction events posted to this thread.
         QCoreApplication::processEvents(QEventLoop::AllEvents, kUnmountRetryMs);
         QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        // An evicted track is saved on its way out, which queues its analysis
+        // for this drive and reopens a cache connection on it to write it.
+        // Let that land and close the connection again, or it is what keeps
+        // the filesystem busy. Both return at once when there is nothing to do.
+        FsAnalysisWriter::flushFilesystem(mountPoint);
+        FsAnalysisCache::closeFilesystemConnections(mountPoint);
         if (tryUnmount(mountPoint, &error)) {
             return true;
         }
@@ -1282,6 +1320,67 @@ void SystemSettings::onShutdownRequested(double value) {
         notify(tr("Shutdown command failed to start"),
                 Notifications::Severity::Error);
     }
+}
+
+void SystemSettings::updateFactoryResetEnabled() {
+    if (!m_pCoFactoryResetEnabled) {
+        return;
+    }
+    const bool recording = m_pRecordingManager && m_pRecordingManager->isRecordingActive();
+    const bool enabled = !recording && !m_factoryResetRequested &&
+            playingTrackLocations(allPlayers()).isEmpty();
+    const double value = enabled ? 1.0 : 0.0;
+    if (m_pCoFactoryResetEnabled->get() != value) {
+        m_pCoFactoryResetEnabled->forceSet(value);
+    }
+    // A deck started while the question was up: take the question down rather
+    // than leave a greyed Confirm on screen.
+    if (!enabled && !m_factoryResetRequested && m_pCoFactoryResetArm->get() != 0.0) {
+        m_pCoFactoryResetArm->set(0.0);
+    }
+}
+
+void SystemSettings::onFactoryResetRequested(double value) {
+    if (value == 0.0 || m_factoryResetRequested) {
+        return;
+    }
+    m_pCoFactoryReset->set(0.0);
+    // The skin greys both buttons through factory_reset_enabled, but that is
+    // only the touch path; a mapping or a stale tap can still set the CO.
+    // Restarting Mixxx stops every deck, so refuse while anything is audible
+    // or being recorded rather than cut the set.
+    updateFactoryResetEnabled();
+    if (m_pCoFactoryResetEnabled->get() == 0.0) {
+        m_pCoFactoryResetArm->set(0.0);
+        notify(tr("Stop playback and recording before resetting"),
+                Notifications::Severity::Warning);
+        return;
+    }
+
+    QFile request(kFactoryResetRequestPath);
+    if (!request.open(QIODevice::WriteOnly | QIODevice::Truncate) ||
+            request.write(QByteArrayLiteral("requested-by=settings\n")) < 0) {
+        qWarning() << "SystemSettings: cannot write" << kFactoryResetRequestPath
+                   << ":" << request.errorString();
+        m_pCoFactoryResetArm->set(0.0);
+        notify(tr("Reset failed: %1").arg(request.errorString()),
+                Notifications::Severity::Error);
+        return;
+    }
+    request.close();
+
+    m_factoryResetRequested = true;
+    updateFactoryResetEnabled();
+    qInfo() << "SystemSettings: factory reset requested";
+    if (Notifications* pNotifications = Notifications::tryInstance()) {
+        pNotifications->publishSticky(tr("Resetting BiteDJ..."),
+                Notifications::Severity::Info);
+    }
+    // Queued, so this slot (and the CO write that called it) unwinds before
+    // the event loop stops. A normal exit: the shutdown path saves what it
+    // saves, and the wipe that follows removes it.
+    QMetaObject::invokeMethod(
+            qApp, [] { QCoreApplication::exit(0); }, Qt::QueuedConnection);
 }
 
 void SystemSettings::exportDebugLogsToRow(int index) {

@@ -370,15 +370,7 @@ QImage WaveformMark::generateImage(float devicePixelRatio) {
         }
     }
 
-    QString label = m_text;
-
-    // Determine mark text.
-    if (getHotCue() >= 0) {
-        if (!label.isEmpty()) {
-            label.prepend(": ");
-        }
-        label.prepend(hotcueLabelPrefix());
-    }
+    const QString label = displayText();
 
     const bool useIcon = m_iconPath != "";
 

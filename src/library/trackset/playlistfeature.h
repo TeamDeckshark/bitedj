@@ -20,6 +20,13 @@ class PlaylistFeature : public BasePlaylistFeature {
             UserSettingsPointer pConfig);
     ~PlaylistFeature() override = default;
 
+    // Bite DJ: not in the sidebar. A DJ works from the playlists on the drives
+    // (Rekordbox, Serato); this feature's lists would live only in the library
+    // database, which is an in-memory index (MixxxDb) gone at the next boot.
+    bool isSidebarVisibleByDefault() const override {
+        return false;
+    }
+
     QVariant title() override;
 
     bool dropAcceptChild(const QModelIndex& index,

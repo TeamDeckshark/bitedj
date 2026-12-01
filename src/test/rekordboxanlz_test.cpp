@@ -128,6 +128,21 @@ class AnlzBuilder {
         addSection("PQTZ", body);
     }
 
+    /// PWV3 (in the .EXT): the blue scrolling waveform, one byte a column.
+    void addWaveScrollTag(const QByteArray& entries) {
+        addWaveEntries("PWV3", 1, entries);
+    }
+
+    /// PWV5 (in the .EXT): the colour scrolling waveform, a big-endian
+    /// 16-bit word a column.
+    void addWaveColorScrollTag(const QList<uint16_t>& entries) {
+        QByteArray bytes;
+        for (const uint16_t entry : entries) {
+            appendU16(&bytes, entry);
+        }
+        addWaveEntries("PWV5", 2, bytes);
+    }
+
     QByteArray build() const {
         QByteArray header;
         header.append("PMAI", 4);
@@ -139,6 +154,15 @@ class AnlzBuilder {
     }
 
   private:
+    void addWaveEntries(const char* fourcc, uint32_t entryBytes, const QByteArray& entries) {
+        QByteArray body;
+        appendU32(&body, entryBytes);
+        appendU32(&body, static_cast<uint32_t>(entries.size() / entryBytes));
+        appendU32(&body, 0x960000);
+        body.append(entries);
+        addSection(fourcc, body);
+    }
+
     void addSection(const char* fourcc, const QByteArray& body) {
         QByteArray section;
         section.append(fourcc, 4);
@@ -687,6 +711,75 @@ TEST(RekordboxPageChainGuardTest, RejectsCyclesAndOutOfRangePages) {
     EXPECT_THROW(chain.visit(4), std::runtime_error);
     EXPECT_THROW(chain.visit(0xffffffff), std::runtime_error);
     EXPECT_THROW(mixxx::rekordbox::PageChainGuard(0, 4096), std::runtime_error);
+}
+
+
+// PWV5: red, green, blue (3 bits each) and height (5 bits) from the top of a
+// big-endian word. The height is `all`; the colour goes to low/mid/high with
+// its brightest channel at the full height.
+uint16_t colorColumn(int red, int green, int blue, int height) {
+    return static_cast<uint16_t>((red << 13) | (green << 10) | (blue << 7) | (height << 2));
+}
+
+TEST_F(RekordboxAnlzTest, ColorWaveformKeepsHeightAndHue) {
+    AnlzBuilder builder;
+    builder.addWaveColorScrollTag({colorColumn(7, 0, 0, 31),
+            colorColumn(0, 3, 6, 16),
+            colorColumn(0, 0, 0, 0)});
+    writeFile(QStringLiteral("ANLZ0000.EXT"), builder.build());
+    const auto columns = mixxx::rekordbox::readScrollWaveform(
+            m_tempDir.filePath(QStringLiteral("ANLZ0000.DAT")));
+    ASSERT_EQ(3u, columns.size());
+    EXPECT_EQ(255, columns[0].all);
+    EXPECT_EQ(255, columns[0].low);
+    EXPECT_EQ(0, columns[0].mid);
+    EXPECT_EQ(0, columns[0].high);
+    EXPECT_EQ(132, columns[1].all);
+    EXPECT_EQ(0, columns[1].low);
+    EXPECT_EQ(66, columns[1].mid);
+    EXPECT_EQ(132, columns[1].high);
+    EXPECT_EQ(0, columns[2].all);
+    EXPECT_EQ(0, columns[2].low);
+}
+
+// The colour waveform wins over the blue one, wherever it is in the file.
+TEST_F(RekordboxAnlzTest, ColorWaveformPreferredOverBlue) {
+    AnlzBuilder builder;
+    builder.addWaveScrollTag(QByteArray(4, static_cast<char>(0x1f)));
+    builder.addWaveColorScrollTag({colorColumn(0, 7, 0, 8), colorColumn(0, 7, 0, 8)});
+    writeFile(QStringLiteral("ANLZ0001.EXT"), builder.build());
+    const auto columns = mixxx::rekordbox::readScrollWaveform(
+            m_tempDir.filePath(QStringLiteral("ANLZ0001.DAT")));
+    ASSERT_EQ(2u, columns.size());
+    EXPECT_EQ(66, columns[0].all);
+    EXPECT_EQ(66, columns[0].mid);
+    EXPECT_EQ(0, columns[0].low);
+}
+
+// Without PWV5, PWV3's height (under its whiteness bits) fills every band.
+TEST_F(RekordboxAnlzTest, BlueWaveformWhenNoColor) {
+    AnlzBuilder builder;
+    QByteArray entries;
+    entries.append(static_cast<char>(0xe0 | 31));
+    entries.append(static_cast<char>(0x20 | 0));
+    builder.addWaveScrollTag(entries);
+    writeFile(QStringLiteral("ANLZ0002.EXT"), builder.build());
+    const auto columns = mixxx::rekordbox::readScrollWaveform(
+            m_tempDir.filePath(QStringLiteral("ANLZ0002.DAT")));
+    ASSERT_EQ(2u, columns.size());
+    for (const unsigned char band :
+            {columns[0].low, columns[0].mid, columns[0].high, columns[0].all}) {
+        EXPECT_EQ(255, band);
+    }
+    EXPECT_EQ(0, columns[1].all);
+}
+
+// A track rekordbox analysed without an .EXT has no scrolling waveform.
+TEST_F(RekordboxAnlzTest, NoWaveformWithoutExt) {
+    AnlzBuilder builder;
+    builder.addBeatGridTag({500, 1000});
+    const QString datPath = writeFile(QStringLiteral("ANLZ0003.DAT"), builder.build());
+    EXPECT_TRUE(mixxx::rekordbox::readScrollWaveform(datPath).empty());
 }
 
 } // namespace

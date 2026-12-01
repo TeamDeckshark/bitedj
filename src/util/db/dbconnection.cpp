@@ -324,9 +324,66 @@ void enableWriteAheadLogging(const QSqlDatabase& database) {
     }
 }
 
+// Bite DJ: the library database lives in memory (MixxxDb, SQLite's memdb
+// VFS), which has no WAL: it keeps SQLite's rollback journal, in memory too.
+bool isMemDb(const QSqlDatabase& database) {
+    return database.databaseName().contains(QLatin1String("vfs=memdb"));
+}
+
+// Bite DJ: settings for a database kept in memory.
+//
+// temp_store=MEMORY: sorts and temporary tables for big queries stay in RAM
+// rather than going to temp files, which SQLite puts in /var/tmp.
+// journal_mode=MEMORY: the rollback journal too.
+//
+// What this mode cannot do is let a reader in during a write: memdb refuses
+// a read lock while any connection holds the write lock, which a writer takes
+// with its first uncommitted change. So every write transaction is kept short
+// instead (the drive imports commit in batches, see BatchedTransaction in
+// library/queryutil.h), and waiting connections poll fast enough to get in
+// between two of them (memDbBusyHandler below).
+//
+// Both settings are per connection, so every connection from the pool sets
+// them.
+void configureMemDb(const QSqlDatabase& database) {
+    QSqlQuery query(database);
+    for (const auto& pragma : {QStringLiteral("PRAGMA temp_store=MEMORY"),
+                 QStringLiteral("PRAGMA journal_mode=MEMORY")}) {
+        if (!query.exec(pragma)) {
+            kLogger.warning()
+                    << "Failed to set" << pragma << ":" << query.lastError();
+        }
+    }
+}
+
+#ifdef __SQLITE3__
+// Bite DJ: how a connection to the in-memory library database waits for a
+// lock. SQLite's own busy timeout backs off to 100 ms between retries, which
+// against a writer that commits every few milliseconds and takes the lock
+// straight back loses nearly every race: a GUI read could wait out a whole
+// import. Retrying every millisecond catches the gap the importer leaves
+// between two batches (BatchedTransaction::kBatchGapMs in library/queryutil.h). In memory a
+// retry is a mutex and a counter, so polling costs nothing measurable. Gives
+// up after the 5 s Qt's SQLite driver waits by default.
+constexpr int kMemDbBusyPollMs = 1;
+constexpr int kMemDbBusyTimeoutMs = 5000;
+
+int memDbBusyHandler(void* /*pArg*/, int retries) {
+    if (retries * kMemDbBusyPollMs >= kMemDbBusyTimeoutMs) {
+        return 0; // SQLITE_BUSY to the caller
+    }
+    sqlite3_sleep(kMemDbBusyPollMs);
+    return 1;
+}
+#endif // __SQLITE3__
+
 bool initDatabase(const QSqlDatabase& database, mixxx::StringCollator* pCollator) {
     DEBUG_ASSERT(database.isOpen());
-    enableWriteAheadLogging(database);
+    if (isMemDb(database)) {
+        configureMemDb(database);
+    } else {
+        enableWriteAheadLogging(database);
+    }
 #ifdef __SQLITE3__
     QVariant v = database.driver()->handle();
     VERIFY_OR_DEBUG_ASSERT(v.isValid()) {
@@ -354,6 +411,11 @@ bool initDatabase(const QSqlDatabase& database, mixxx::StringCollator* pCollator
         kLogger.warning()
                 << "SQLite3 handle is invalid";
         return false; // abort
+    }
+
+    if (isMemDb(database)) {
+        // Replaces the busy timeout Qt's driver installed on open.
+        sqlite3_busy_handler(handle, memDbBusyHandler, nullptr);
     }
 
     int result = sqlite3_create_collation(
