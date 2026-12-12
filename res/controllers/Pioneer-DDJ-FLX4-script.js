@@ -285,9 +285,90 @@ PioneerDDJFLX4.init = function() {
     }
 
     PioneerDDJFLX4.keepAliveTimer = engine.beginTimer(200, PioneerDDJFLX4.sendKeepAlive);
+    PioneerDDJFLX4.sendKeepAlive();
 
-    // query the controller for current control positions on startup
-    PioneerDDJFLX4.sendKeepAlive(); // the query seems to double as a keep alive message
+    PioneerDDJFLX4.requestControlPositions();
+};
+
+//
+// Control positions at startup
+//
+// The FLX4 sends the position of every knob and fader once it is asked with
+// the SysEx below (the keep-alive does not ask). Soft takeover drops the first
+// value each control sends, so the mapping applies these reported positions
+// itself. Then no knob has to be swept before it responds. It does this only
+// while no deck is playing: after a reconnect mid-set, a deck's tempo may have
+// been changed by sync and must not jump to the slider.
+//
+
+// [status, MSB control number, group, key] of the soft-takeover controls the
+// FLX4 reports; each LSB is the MSB number + 0x20.
+PioneerDDJFLX4.reportedControls = [
+    [0xB0, 0x04, "[Channel1]", "pregain"],
+    [0xB1, 0x04, "[Channel2]", "pregain"],
+    [0xB0, 0x07, "[EqualizerRack1_[Channel1]_Effect1]", "parameter3"],
+    [0xB1, 0x07, "[EqualizerRack1_[Channel2]_Effect1]", "parameter3"],
+    [0xB0, 0x0B, "[EqualizerRack1_[Channel1]_Effect1]", "parameter2"],
+    [0xB1, 0x0B, "[EqualizerRack1_[Channel2]_Effect1]", "parameter2"],
+    [0xB0, 0x0F, "[EqualizerRack1_[Channel1]_Effect1]", "parameter1"],
+    [0xB1, 0x0F, "[EqualizerRack1_[Channel2]_Effect1]", "parameter1"],
+    [0xB0, 0x13, "[Channel1]", "volume"],
+    [0xB1, 0x13, "[Channel2]", "volume"],
+    [0xB6, 0x17, "[QuickEffectRack1_[Channel1]]", "super1"],
+    [0xB6, 0x18, "[QuickEffectRack1_[Channel2]]", "super1"],
+    [0xB6, 0x1F, "[Master]", "crossfader"],
+];
+
+// The controller answers within about 0.1 s; stop listening after this.
+PioneerDDJFLX4.reportWindowMs = 1000;
+
+PioneerDDJFLX4.anyDeckPlaying = function() {
+    const deckCount = engine.getValue("[App]", "num_decks") || 2;
+    for (let deck = 1; deck <= deckCount; deck++) {
+        if (engine.getValue(`[Channel${deck}]`, "play")) {
+            return true;
+        }
+    }
+    return false;
+};
+
+// A 14-bit controller value as a parameter, the way Mixxx converts MIDI for
+// a potmeter (64/0 is exactly the centre).
+PioneerDDJFLX4.fourteenBitToParameter = function(msb, lsb) {
+    const midiValue = Math.min(((msb << 7) | lsb) / 128, 127);
+    return midiValue > 64 ? (midiValue - 1) / 126 : midiValue / 128;
+};
+
+PioneerDDJFLX4.requestControlPositions = function() {
+    const handlers = [];
+    if (!PioneerDDJFLX4.anyDeckPlaying()) {
+        PioneerDDJFLX4.reportedControls.forEach(function(reported) {
+            const [status, msbControl, group, key] = reported;
+            let msb = 0;
+            handlers.push(midi.makeInputHandler(status, msbControl, function(_channel, _control, value) {
+                msb = value;
+            }));
+            handlers.push(midi.makeInputHandler(status, msbControl + 0x20, function(_channel, _control, lsb) {
+                engine.setParameter(group, key, PioneerDDJFLX4.fourteenBitToParameter(msb, lsb));
+            }));
+        });
+        // The tempo sliders go through tempoSliderLSB; let their reported
+        // positions through the script's soft takeover too.
+        engine.softTakeover("[Channel1]", "rate", false);
+        engine.softTakeover("[Channel2]", "rate", false);
+    }
+
+    midi.sendSysexMsg([0xF0, 0x00, 0x40, 0x05, 0x00, 0x00, 0x04, 0x05, 0x00, 0x03, 0x01, 0xF7], 12);
+
+    if (handlers.length > 0) {
+        engine.beginTimer(PioneerDDJFLX4.reportWindowMs, function() {
+            handlers.forEach(function(handler) {
+                handler.disconnect();
+            });
+            engine.softTakeover("[Channel1]", "rate", true);
+            engine.softTakeover("[Channel2]", "rate", true);
+        }, true);
+    }
 };
 
 //
