@@ -135,7 +135,7 @@ WPushButton[value="1"]:hover {
   font-size: 13px;
   font-weight: bold;
   color: #f0a35e;
-  background-color: rgba(8, 125, 225, 0.1);
+  background-color: rgba(200, 102, 30, 0.14);
   margin-right: 6px;
   qproperty-alignment: 'AlignCenter';
 }
@@ -151,7 +151,7 @@ WPushButton[value="1"]:hover {
   font-size: 13px;
   font-weight: bold;
   color: #f0a35e;
-  background-color: rgba(8, 125, 225, 0.1);
+  background-color: rgba(200, 102, 30, 0.14);
   margin-right: 6px;
   qproperty-alignment: 'AlignCenter';
 }
@@ -288,7 +288,7 @@ WPushButton[value="1"]:hover {
   font-weight: bold;
   text-transform: uppercase;
   color: #f0a35e;
-  background-color: rgba(8, 125, 225, 0.1);
+  background-color: rgba(200, 102, 30, 0.14);
   border: 1px solid transparent;
   border-radius: 2px;
   margin-right: 4px;
