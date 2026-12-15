@@ -340,35 +340,62 @@ PioneerDDJFLX4.fourteenBitToParameter = function(msb, lsb) {
 };
 
 PioneerDDJFLX4.requestControlPositions = function() {
-    const handlers = [];
-    if (!PioneerDDJFLX4.anyDeckPlaying()) {
-        PioneerDDJFLX4.reportedControls.forEach(function(reported) {
-            const [status, msbControl, group, key] = reported;
-            let msb = 0;
-            handlers.push(midi.makeInputHandler(status, msbControl, function(_channel, _control, value) {
-                msb = value;
-            }));
-            handlers.push(midi.makeInputHandler(status, msbControl + 0x20, function(_channel, _control, lsb) {
-                engine.setParameter(group, key, PioneerDDJFLX4.fourteenBitToParameter(msb, lsb));
-            }));
-        });
-        // The tempo sliders go through tempoSliderLSB; let their reported
-        // positions through the script's soft takeover too.
-        engine.softTakeover("[Channel1]", "rate", false);
-        engine.softTakeover("[Channel2]", "rate", false);
+    // With four decks, a reconnect may find a side on deck 3 or 4. The script
+    // then has no name for decks 1 and 2 (DeckLayer remaps [Channel1] and
+    // [Channel2] to the sides' decks), so it cannot tell whether they play:
+    // leave every control to soft takeover. Each launch starts on decks 1 and
+    // 2, so this never applies at startup.
+    if (!engine.getValue("[BiteDJ]", "deck_layer") && !PioneerDDJFLX4.anyDeckPlaying()) {
+        PioneerDDJFLX4.applyReportedPositions();
     }
 
     midi.sendSysexMsg([0xF0, 0x00, 0x40, 0x05, 0x00, 0x00, 0x04, 0x05, 0x00, 0x03, 0x01, 0xF7], 12);
+};
 
-    if (handlers.length > 0) {
-        engine.beginTimer(PioneerDDJFLX4.reportWindowMs, function() {
-            handlers.forEach(function(handler) {
-                handler.disconnect();
-            });
-            engine.softTakeover("[Channel1]", "rate", true);
-            engine.softTakeover("[Channel2]", "rate", true);
-        }, true);
-    }
+PioneerDDJFLX4.applyReportedPositions = function() {
+    const handlers = [];
+    let layerConnection;
+    let finished = false;
+    const finish = function() {
+        if (finished) {
+            return;
+        }
+        finished = true;
+        handlers.forEach(function(handler) {
+            handler.disconnect();
+        });
+        if (layerConnection) {
+            layerConnection.disconnect();
+        }
+        engine.softTakeover("[Channel1]", "rate", true);
+        engine.softTakeover("[Channel2]", "rate", true);
+    };
+
+    PioneerDDJFLX4.reportedControls.forEach(function(reported) {
+        const [status, msbControl, group, key] = reported;
+        let msb = 0;
+        let applied = false;
+        handlers.push(midi.makeInputHandler(status, msbControl, function(_channel, _control, value) {
+            msb = value;
+        }));
+        handlers.push(midi.makeInputHandler(status, msbControl + 0x20, function(_channel, _control, lsb) {
+            // Only the reported position: a knob turned after it goes through
+            // soft takeover as usual.
+            if (!applied) {
+                applied = true;
+                engine.setParameter(group, key, PioneerDDJFLX4.fourteenBitToParameter(msb, lsb));
+            }
+        }));
+    });
+    // The tempo sliders go through tempoSliderLSB; let their reported
+    // positions through the script's soft takeover too.
+    engine.softTakeover("[Channel1]", "rate", false);
+    engine.softTakeover("[Channel2]", "rate", false);
+
+    // A side switched to another deck: its knobs and faders stand where the
+    // previous deck left them, so from then on soft takeover decides.
+    layerConnection = engine.makeConnection("[BiteDJ]", "deck_layer", finish);
+    engine.beginTimer(PioneerDDJFLX4.reportWindowMs, finish, true);
 };
 
 //
