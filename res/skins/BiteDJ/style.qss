@@ -1276,12 +1276,16 @@ WBeatSpinBox::up-button {
   background-color: transparent;
 }
 
+/* On: an accent outline around the full-strength icon, not a solid fill,
+ * which shouted louder than anything else on the Play page. Off keeps no
+ * outline and the dimmed icon. */
 #WaveformInfo_KeylockButton[value="1"],
 #WaveformInfo_QuantizeButton[value="1"],
 #WaveformInfo_KeylockButton[value="1"]:hover,
 #WaveformInfo_QuantizeButton[value="1"]:hover {
-  border: none;
-  background-color: #c8661e;
+  border: 2px solid #c8661e;
+  border-radius: 3px;
+  background-color: transparent;
 }
 
 /************************************************************************/
