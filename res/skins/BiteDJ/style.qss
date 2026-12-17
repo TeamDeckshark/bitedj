@@ -1,3 +1,14 @@
+/* Bite DJ theme tokens. @accent is the theme's main colour; the others are
+ * derived from it unless the theme pins them (SkinTheme::derivePalette):
+ *   @accent_pressed  pressed state of accent fills
+ *   @accent_text     accent-coloured text (keys, BPM, chips)
+ *   @accent_deep     dark accent fills (controller deck header, meter track)
+ *   @accent_tint     translucent accent wash behind chips
+ *   @panel_tint      sidebar and related-search row
+ *   @field           search field
+ *   @icons           folder of the accent-coloured icons for this palette
+ * SkinTheme::mapStyleSheet fills them in before the sheet is applied. */
+
 #Mixxx {
   background-color: black;
 }
@@ -134,8 +145,8 @@ WPushButton[value="1"]:hover {
 #DeckKey {
   font-size: 13px;
   font-weight: bold;
-  color: #f0a35e;
-  background-color: rgba(200, 102, 30, 0.14);
+  color: @accent_text;
+  background-color: @accent_tint;
   margin-right: 6px;
   qproperty-alignment: 'AlignCenter';
 }
@@ -150,8 +161,8 @@ WPushButton[value="1"]:hover {
 #DeckHeaderBPM {
   font-size: 13px;
   font-weight: bold;
-  color: #f0a35e;
-  background-color: rgba(200, 102, 30, 0.14);
+  color: @accent_text;
+  background-color: @accent_tint;
   margin-right: 6px;
   qproperty-alignment: 'AlignCenter';
 }
@@ -268,8 +279,8 @@ WPushButton[value="1"]:hover {
 }
 
 #FxPanel_TabBar WPushButton[value="1"] {
-  background-color: #c8661e;
-  border-color: #c8661e;
+  background-color: @accent;
+  border-color: @accent;
   color: #e7e8e9;
 }
 
@@ -287,8 +298,8 @@ WPushButton[value="1"]:hover {
   font-size: 13px;
   font-weight: bold;
   text-transform: uppercase;
-  color: #f0a35e;
-  background-color: rgba(200, 102, 30, 0.14);
+  color: @accent_text;
+  background-color: @accent_tint;
   border: 1px solid transparent;
   border-radius: 2px;
   margin-right: 4px;
@@ -296,7 +307,7 @@ WPushButton[value="1"]:hover {
 
 #DeckCueChip:pressed {
   color: #e7e8e9;
-  background-color: #c8661e;
+  background-color: @accent;
 }
 
 #CuePanel {
@@ -330,8 +341,8 @@ WPushButton[value="1"]:hover {
 }
 
 #CuePanel_BankToggle[value="1"] {
-  background-color: #c8661e;
-  border-color: #c8661e;
+  background-color: @accent;
+  border-color: @accent;
   color: #e7e8e9;
 }
 
@@ -345,7 +356,7 @@ WPushButton[value="1"]:hover {
 }
 
 #CuePanel_Close:pressed {
-  border-color: #c8661e;
+  border-color: @accent;
   color: #e7e8e9;
 }
 
@@ -423,12 +434,12 @@ WPushButton[value="1"]:hover {
 
 /* Some pad no longer holds its default amount: Reset has something to do. */
 #PadPanel_Reset[customized="1"] {
-  border-color: #c9372c;
-  color: #c9372c;
+  border-color: @accent;
+  color: @accent_text;
 }
 
 #PadPanel_Reset:pressed {
-  border-color: #c8661e;
+  border-color: @accent;
   color: #e7e8e9;
 }
 
@@ -447,14 +458,14 @@ WPushButton[value="1"]:hover {
 
 /* A loop of this pad's size is running. */
 #BeatPad[displayValue="1"] {
-  background-color: #c9372c;
-  border-color: #c9372c;
+  background-color: @accent;
+  border-color: @accent;
   color: #101010;
 }
 
 #BeatPad[kind="jump"][pressed="true"] {
-  background-color: #c8661e;
-  border-color: #c8661e;
+  background-color: @accent;
+  border-color: @accent;
 }
 
 #BeatFX_ParamRow {
@@ -483,9 +494,9 @@ WPushButton[value="1"]:hover {
 }
 
 #BeatFX_BucketButton[displayValue="1"] {
-  color: #c9372c;
-  border-color: #c9372c;
-  background-color: #2a1a13;
+  color: @accent_text;
+  border-color: @accent;
+  background-color: @accent_tint;
 }
 
 /* Parameter list below the BeatFX header. Scrolled by dragging the content
@@ -511,7 +522,7 @@ WPushButton[value="1"]:hover {
 }
 
 #BeatFX_Parameters QScrollBar::handle:vertical {
-  background-color: #c8661e;
+  background-color: @accent;
   border: 0;
   border-radius: 3px;
   min-height: 32px;
@@ -540,9 +551,9 @@ WPushButton[value="1"]:hover {
 }
 
 #BeatFX_ParamButton[displayValue="1"] {
-  color: #c9372c;
-  border-color: #c9372c;
-  background-color: #2a1a13;
+  color: @accent_text;
+  border-color: @accent;
+  background-color: @accent_tint;
 }
 
 #BeatFX_ActiveToggle {
@@ -558,8 +569,9 @@ WPushButton[value="1"]:hover {
 }
 
 #BeatFX_ActiveToggle[value="1"] {
-  color: #c9372c;
-  border-color: #c9372c;
+  color: @accent_text;
+  border-color: @accent;
+  background-color: @accent_tint;
 }
 
 /* Deck-routing toggles for [EffectRack1_EffectUnit1]. Channel colors mirror
@@ -583,8 +595,8 @@ WPushButton[value="1"]:hover {
 }
 
 #BeatFX_DeckAssign1[displayValue="1"] {
-  background-color: #c8661e;
-  border-color: #c8661e;
+  background-color: @accent;
+  border-color: @accent;
   color: #0d0f12;
 }
 
@@ -640,7 +652,7 @@ WPushButton[value="1"]:hover {
 }
 
 #KeyFX_DeckLabel_1 {
-  color: #c8661e;
+  color: @accent;
   font-size: 15px;
   font-weight: bold;
   text-transform: uppercase;
@@ -701,8 +713,8 @@ WPushButton[value="1"]:hover {
 #KeyFX_Down:pressed,
 #KeyFX_Up:pressed,
 #KeyFX_Reset:pressed {
-  border-color: #c9372c;
-  color: #c9372c;
+  border-color: @accent;
+  color: @accent_text;
 }
 
 /* GRID page: the beat grid editor for one deck, picked by the 1 / 2 tabs the
@@ -733,8 +745,8 @@ WPushButton[value="1"]:hover {
 }
 
 #Grid_DeckTab1[displayValue="1"] {
-  background-color: #c8661e;
-  border-color: #c8661e;
+  background-color: @accent;
+  border-color: @accent;
   color: #0d0f12;
 }
 
@@ -853,8 +865,8 @@ WPushButton[value="1"]:hover {
 #Grid_DeckPage_1 #Grid_Bpm_Up:enabled:pressed,
 #Grid_DeckPage_1 #Grid_Scale:enabled:pressed,
 #Grid_DeckPage_1 #Grid_Undo:enabled:pressed {
-  border-color: #c8661e;
-  color: #c8661e;
+  border-color: @accent;
+  color: @accent;
 }
 
 #Grid_DeckPage_2 #Grid_Nudge:enabled:pressed,
@@ -938,7 +950,7 @@ WEffectSelector QAbstractItemView {
   background-color: #0d0f12;
   border: 1px solid #22262c;
   color: #e5e6ea;
-  selection-background-color: #c8661e;
+  selection-background-color: @accent;
   selection-color: #e7e8e9;
 }
 
@@ -951,7 +963,7 @@ WEffectSelector QAbstractItemView {
 /************************************************************************/
 
 #LibraryWrapper QScrollBar {
-  background-color: #c8661e;
+  background-color: @accent;
 }
 
 #LibraryWrapper QScrollBar::handle:horizontal {
@@ -1000,7 +1012,7 @@ WEffectSelector QAbstractItemView {
 #LibraryWrapper WLibraryTextBrowser {
   background-color: #0b0c0e;
   alternate-background-color: #141619;
-  selection-background-color: #c8661e;
+  selection-background-color: @accent;
   color: #e9ecf0;
   selection-color: white;
   font-size: 18px;
@@ -1010,7 +1022,7 @@ WEffectSelector QAbstractItemView {
 
 #LibraryWrapper WLibrarySidebar {
   background-color: #0b0c0e;
-  selection-background-color: #c8661e;
+  selection-background-color: @accent;
   border-left: 4px solid #22262c;
   color: #e5e6ea;
   font-weight: bold;
@@ -1035,8 +1047,8 @@ WLabel {
  * darker than the bar so it reads as a field. No dropdown arrow: the search
  * history popup is a native list with desktop-sized rows. */
 #SearchBox {
-  background-color: #120c07;
-  border: 2px solid #c8661e;
+  background-color: @field;
+  border: 2px solid @accent;
   border-radius: 4px;
   color: #e5e6ea;
   font-size: 16px;
@@ -1056,7 +1068,7 @@ WLabel {
 #SearchClearButton {
   background-color: transparent;
   border: 0;
-  image: url(skin:icons/search_clear.svg);
+  image: url(@icons/search_clear.svg);
   padding: 4px;
 }
 
@@ -1064,7 +1076,7 @@ WLabel {
  * the row is out, like the chip it leads to. */
 #RelatedButton {
   background-color: rgba(0,0,0,0.2);
-  border: 2px solid #c8661e;
+  border: 2px solid @accent;
   border-radius: 4px;
   color: lightgray;
   font-size: 14px;
@@ -1072,7 +1084,7 @@ WLabel {
   margin: 4px 2px;
 }
 #RelatedButton[displayValue="1"] {
-  background-color: #c8661e;
+  background-color: @accent;
   color: #e7e8e9;
 }
 
@@ -1082,12 +1094,12 @@ WLabel {
  * keep the width their text needs; the name chips share what is left and
  * elide, so at the 480 floor a long artist gives way, not the key. */
 #RelatedSearchRow {
-  background-color: #17110c;
+  background-color: @panel_tint;
   padding: 2px 4px 6px 4px;
 }
 #RelatedSearchChip {
   background-color: transparent;
-  border: 2px solid #c8661e;
+  border: 2px solid @accent;
   border-radius: 4px;
   color: #a7a9ac;
   font-size: 13px;
@@ -1096,7 +1108,7 @@ WLabel {
   padding: 0 4px;
 }
 #RelatedSearchChip[selected="true"] {
-  background-color: #c8661e;
+  background-color: @accent;
   color: #e7e8e9;
 }
 /* D1 / D2 ahead of the chips: whose KEY and BPM they offer, the selected
@@ -1113,8 +1125,8 @@ WLabel {
   padding: 0 4px;
 }
 #RelatedSearchSource[deck="1"][selected="true"] {
-  background-color: #c8661e;
-  border-color: #c8661e;
+  background-color: @accent;
+  border-color: @accent;
   color: #0d0f12;
 }
 #RelatedSearchSource[deck="2"][selected="true"] {
@@ -1144,7 +1156,7 @@ WLabel {
 
 /* Sidebar (hide/show) */
 #SidebarContainer {
-  background-color: #17110c;
+  background-color: @panel_tint;
 }
 #SidebarButton {
   background-color: rgba(0,0,0,0.2);
@@ -1167,10 +1179,10 @@ WLabel {
   image: url(skin:icons/library_checkbox.svg);
 }
 #LibraryWrapper WTrackTableView::indicator:hover {
-  background-color: #c8661e;
+  background-color: @accent;
 }
 #LibraryWrapper WTrackTableView::indicator:checked {
-  image: url(skin:icons/library_checkbox_checked.svg);
+  image: url(@icons/library_checkbox_checked.svg);
 }
 
 /************************************************************************/
@@ -1194,7 +1206,7 @@ WLabel {
 /* Four decks: the two rows the controller drives (one per side). A fill
  * rather than a border, which already means "playing". */
 #WaveformInfo_Header[controller="1"] {
-  background-color: #3a220e;
+  background-color: @accent_deep;
 }
 
 #WaveformInfo_Title,
@@ -1246,12 +1258,20 @@ WBeatSpinBox::up-button {
   background-color: #000000;
 }
 
-/* Q and KL: no border in either state; while on, filled in the skin's blue
- * with the full-strength icon, while off, no fill and the icon dimmed
- * (icons/*_off.svg, the same glyph at 35% opacity: QSS has no opacity for
- * image:). The stock grey "on" fill was barely different from the header
- * behind it. :hover is covered too: a touchscreen leaves the last tapped
- * button hovered. */
+/* Q and KL: the same toggle look as the FX ON / OFF buttons. Off: dark
+ * surface, grey outline, grey glyph. On: accent outline over the accent
+ * tint, glyph in the accent text colour (icons/*_on.svg come from the
+ * theme's icon cache, so they follow the theme). :hover is covered too: a
+ * touchscreen leaves the last tapped button hovered. */
+#WaveformInfo_KeylockButton,
+#WaveformInfo_QuantizeButton,
+#WaveformInfo_KeylockButton:hover,
+#WaveformInfo_QuantizeButton:hover {
+  background-color: #0d0f12;
+  border: 1px solid #3a3a3a;
+  border-radius: 2px;
+}
+
 #WaveformInfo_KeylockButton {
   image: url(skin:icons/keylock_off.svg) no-repeat center center;
 }
@@ -1260,32 +1280,20 @@ WBeatSpinBox::up-button {
   image: url(skin:icons/quantize_off.svg) no-repeat center center;
 }
 
-#WaveformInfo_KeylockButton[value="1"] {
-  image: url(skin:icons/keylock.svg) no-repeat center center;
-}
-
-#WaveformInfo_QuantizeButton[value="1"] {
-  image: url(skin:icons/quantize.svg) no-repeat center center;
-}
-
-#WaveformInfo_KeylockButton,
-#WaveformInfo_QuantizeButton,
-#WaveformInfo_KeylockButton:hover,
-#WaveformInfo_QuantizeButton:hover {
-  border: none;
-  background-color: transparent;
-}
-
-/* On: an accent outline around the full-strength icon, not a solid fill,
- * which shouted louder than anything else on the Play page. Off keeps no
- * outline and the dimmed icon. */
 #WaveformInfo_KeylockButton[value="1"],
 #WaveformInfo_QuantizeButton[value="1"],
 #WaveformInfo_KeylockButton[value="1"]:hover,
 #WaveformInfo_QuantizeButton[value="1"]:hover {
-  border: 2px solid #c8661e;
-  border-radius: 3px;
-  background-color: transparent;
+  background-color: @accent_tint;
+  border-color: @accent;
+}
+
+#WaveformInfo_KeylockButton[value="1"] {
+  image: url(@icons/keylock_on.svg) no-repeat center center;
+}
+
+#WaveformInfo_QuantizeButton[value="1"] {
+  image: url(@icons/quantize_on.svg) no-repeat center center;
 }
 
 /************************************************************************/
@@ -1294,7 +1302,7 @@ WBeatSpinBox::up-button {
 
 #TabControls {
   background-color: #0d0f12;
-  border-bottom: 2px solid #c8661e;
+  border-bottom: 2px solid @accent;
   margin-bottom: 5px;
 }
 
@@ -1317,8 +1325,8 @@ WBeatSpinBox::up-button {
 }
 
 #TabControls WPushButton[value="1"] {
-  border: 1px solid #c8661e;
-  background-color: #c8661e;
+  border: 1px solid @accent;
+  background-color: @accent;
   color: #ffffff;
 }
 
@@ -1371,7 +1379,7 @@ WBeatSpinBox::up-button {
 
 #TabControls WPushButton#DeckSide_Right[displayValue="1"] {
   border: 2px solid #0d0f12;
-  background-color: #c8661e;
+  background-color: @accent;
   color: #0d0f12;
 }
 
@@ -1421,9 +1429,21 @@ WBeatSpinBox::up-button {
 
 /* Audio -> the Priority + Devices line. The two #SettingsRow halves share one
  * 56px line, so their bottom margin becomes a gutter between them instead. */
+#AudioActionRow {
+  margin-top: 8px;
+}
+
 #AudioActionRow #SettingsRow {
   margin-bottom: 0;
-  padding: 8px 10px;
+  padding: 8px 16px;
+}
+
+/* The Priority pair sits in a fixed 176px group: the base 80px segment
+ * min-width (plus padding and borders) would make the pair ~200px and clip
+ * QUALITY, so these size to their labels instead. */
+#AudioActionRow #SettingsSegmentLeft,
+#AudioActionRow #SettingsSegmentRight {
+  min-width: 0;
 }
 
 #AudioActionRow #SettingsRow + #SettingsRow {
@@ -1449,11 +1469,12 @@ WBeatSpinBox::up-button {
 #SettingsSegmentMid,
 #SettingsSegmentRight {
   background-color: transparent;
-  border: 2px solid #c8661e;
+  border: 2px solid @accent;
   color: #a7a9ac;
   font-size: 14px;
   font-weight: bold;
   min-width: 80px;
+  padding: 0 8px;
   text-transform: uppercase;
 }
 
@@ -1480,7 +1501,7 @@ WBeatSpinBox::up-button {
 #ScreenRotSegmented #SettingsSegmentRight,
 #ScreenModeSegmented #SettingsSegmentLeft,
 #ScreenModeSegmented #SettingsSegmentRight {
-  min-width: 60px;
+  min-width: 0;
 }
 
 #SettingsSegmentLeft {
@@ -1504,14 +1525,14 @@ WBeatSpinBox::up-button {
 #SettingsSegmentLeft[displayValue="1"],
 #SettingsSegmentMid[displayValue="1"],
 #SettingsSegmentRight[displayValue="1"] {
-  background-color: #c8661e;
+  background-color: @accent;
   color: #e7e8e9;
 }
 
 #SettingsSegmentLeft[pressed="true"],
 #SettingsSegmentMid[pressed="true"],
 #SettingsSegmentRight[pressed="true"] {
-  background-color: #8a4512;
+  background-color: @accent_pressed;
   color: #e7e8e9;
 }
 
@@ -1549,7 +1570,7 @@ WBeatSpinBox::up-button {
  * that keeps four drives tappable rather than a target size. */
 #SamplerDriveChip {
   background-color: transparent;
-  border: 2px solid #c8661e;
+  border: 2px solid @accent;
   border-radius: 4px;
   color: #a7a9ac;
   font-size: 14px;
@@ -1560,7 +1581,7 @@ WBeatSpinBox::up-button {
 }
 
 #SamplerDriveChip[selected="true"] {
-  background-color: #c8661e;
+  background-color: @accent;
   color: #e7e8e9;
 }
 
@@ -1575,16 +1596,17 @@ WBeatSpinBox::up-button {
 
 #SettingsActionButton {
   background-color: transparent;
-  border: 2px solid #c8661e;
+  border: 2px solid @accent;
   border-radius: 4px;
   color: #e7e8e9;
   font-size: 14px;
   font-weight: bold;
+  padding: 0 6px;
   text-transform: uppercase;
 }
 
 #SettingsActionButton[pressed="true"] {
-  background-color: #8a4512;
+  background-color: @accent_pressed;
 }
 
 /* The Audio Rescan button binds `enabled` to [AudioDevices],reconfigure_enabled,
@@ -1598,8 +1620,8 @@ WBeatSpinBox::up-button {
 /* Filled accent variant for the commit action (Apply) so un-applied staged
  * settings read as a pending decision next to the outline Cancel. */
 #SettingsPrimaryButton {
-  background-color: #c8661e;
-  border: 2px solid #c8661e;
+  background-color: @accent;
+  border: 2px solid @accent;
   border-radius: 4px;
   color: #e7e8e9;
   font-size: 14px;
@@ -1609,8 +1631,8 @@ WBeatSpinBox::up-button {
 }
 
 #SettingsPrimaryButton[pressed="true"] {
-  background-color: #8a4512;
-  border-color: #8a4512;
+  background-color: @accent_pressed;
+  border-color: @accent_pressed;
 }
 
 /* Audio Apply binds `enabled` to [AudioDevices],reconfigure_enabled, which
@@ -1637,8 +1659,8 @@ WBeatSpinBox::up-button {
 }
 
 #SettingsSubtabBar WPushButton[value="1"] {
-  background-color: #c8661e;
-  border-color: #c8661e;
+  background-color: @accent;
+  border-color: @accent;
   color: #e7e8e9;
 }
 
@@ -1666,8 +1688,26 @@ WBeatSpinBox::up-button {
 #GeneralCol #SettingsSegmentLeft,
 #GeneralCol #SettingsSegmentMid,
 #GeneralCol #SettingsSegmentRight {
-  min-width: 40px;
+  min-width: 0;
+  padding: 0 6px;
   font-size: 12px;
+}
+
+/* System -> Theme: colours, Night / Day and Import under the SCREEN row,
+ * with the same chrome as that row (inset, padding, label size). */
+#ThemeRow {
+  background-color: #101215;
+  border-radius: 4px;
+  margin-bottom: 8px;
+  padding: 8px 16px;
+  qproperty-layoutAlignment: 'AlignVCenter';
+  qproperty-layoutSpacing: 8;
+}
+
+#ThemeRow #SettingsSegmentLeft,
+#ThemeRow #SettingsSegmentRight {
+  min-width: 0;
+  padding: 0 6px;
 }
 
 #GeneralCol #SettingsActionButton {
@@ -1680,7 +1720,7 @@ WBeatSpinBox::up-button {
  * painted inset, not added to the 48f, so the row's width does not grow. */
 #WaveOrientationButton {
   background-color: transparent;
-  border: 2px solid #c8661e;
+  border: 2px solid @accent;
   border-radius: 4px;
   color: #a7a9ac;
   font-size: 12px;
@@ -1690,12 +1730,12 @@ WBeatSpinBox::up-button {
 }
 
 #WaveOrientationButton[displayValue="1"] {
-  background-color: #c8661e;
+  background-color: @accent;
   color: #e7e8e9;
 }
 
 #WaveOrientationButton[pressed="true"] {
-  background-color: #8a4512;
+  background-color: @accent_pressed;
   color: #e7e8e9;
 }
 
@@ -1765,8 +1805,8 @@ WBeatSpinBox::up-button {
 #KeyMatchButton[displayValue="2"],
 #KeyMatchButton[displayValue="3"],
 #RekordboxKeyButton[displayValue="1"] {
-  background-color: #c8661e;
-  border-color: #c8661e;
+  background-color: @accent;
+  border-color: @accent;
   color: #e7e8e9;
 }
 
@@ -1774,8 +1814,8 @@ WBeatSpinBox::up-button {
 #CharPriorityButton[pressed="true"],
 #KeyMatchButton[pressed="true"],
 #RekordboxKeyButton[pressed="true"] {
-  background-color: #8a4512;
-  border-color: #8a4512;
+  background-color: @accent_pressed;
+  border-color: @accent_pressed;
   color: #e7e8e9;
 }
 
@@ -1786,7 +1826,7 @@ WBeatSpinBox::up-button {
  * (compatible-key titles) sits under it on the same terms: OFF is outlined. */
 #CharPriorityRow,
 #KeyMatchRow {
-  background-color: #1d2229;
+  background-color: #181b20;
   border-radius: 4px;
   margin-bottom: 2px;
   padding: 2px 12px;
@@ -1832,7 +1872,7 @@ WBeatSpinBox::up-button {
 }
 
 #SamplersDeckBadge1 {
-  background-color: #c8661e;
+  background-color: @accent;
 }
 
 #SamplersDeckBadge2 {
@@ -2024,7 +2064,7 @@ WBeatSpinBox::up-button {
   color: #a7a9ac;
   font-size: 13px;
   font-weight: bold;
-  margin: 0 4px 4px 4px;
+  margin: 0 4px 4px 11px;
   text-transform: uppercase;
 }
 
@@ -2113,7 +2153,7 @@ WBeatSpinBox::up-button {
  * to live in. */
 #EQModeButton {
   background-color: transparent;
-  border: 2px solid #c8661e;
+  border: 2px solid @accent;
   border-radius: 4px;
   color: #a7a9ac;
   font-size: 13px;
@@ -2122,12 +2162,12 @@ WBeatSpinBox::up-button {
 }
 
 #EQModeButton[displayValue="1"] {
-  background-color: #c8661e;
+  background-color: @accent;
   color: #e7e8e9;
 }
 
 #EQModeButton[pressed="true"] {
-  background-color: #8a4512;
+  background-color: @accent_pressed;
   color: #e7e8e9;
 }
 
@@ -2151,7 +2191,7 @@ WBeatSpinBox::up-button {
 }
 
 #AudioDeviceList #AudioDeviceRow:pressed {
-  background-color: #8a4512;
+  background-color: @accent_pressed;
 }
 
 #AudioDeviceList #AudioDeviceRow[empty="true"] {
@@ -2174,12 +2214,12 @@ WBeatSpinBox::up-button {
 }
 
 #ControllerList #ControllerRow[active="true"] {
-  background-color: #8a4512;
-  border-color: #c8661e;
+  background-color: @accent_pressed;
+  border-color: @accent;
 }
 
 #ControllerList #ControllerRow:pressed {
-  background-color: #8a4512;
+  background-color: @accent_pressed;
 }
 
 #ControllerList #ControllerRow[empty="true"] {
@@ -2212,7 +2252,7 @@ WBeatSpinBox::up-button {
 
 #UsbList QScrollBar::handle:vertical,
 #ControllerList QScrollBar::handle:vertical {
-  background-color: #c8661e;
+  background-color: @accent;
   border: 0;
   border-radius: 5px;
   margin: 0 4px;
@@ -2221,7 +2261,7 @@ WBeatSpinBox::up-button {
 
 #UsbList QScrollBar::handle:vertical:pressed,
 #ControllerList QScrollBar::handle:vertical:pressed {
-  background-color: #f0a35e;
+  background-color: @accent_text;
 }
 
 #UsbList QScrollBar::add-page:vertical,
@@ -2260,9 +2300,9 @@ WBeatSpinBox::up-button {
 #UsbList #UsbEjectButton,
 #UsbList #UsbRecordButton {
   background-color: transparent;
-  border: 2px solid #c8661e;
+  border: 2px solid @accent;
   border-radius: 4px;
-  color: #f0a35e;
+  color: @accent_text;
   font-size: 14px;
   font-weight: bold;
   min-height: 56px;
@@ -2273,7 +2313,7 @@ WBeatSpinBox::up-button {
 
 #UsbList #UsbEjectButton:pressed,
 #UsbList #UsbRecordButton:pressed {
-  background-color: #8a4512;
+  background-color: @accent_pressed;
   color: #e5e6ea;
 }
 
@@ -2336,4 +2376,28 @@ WBeatSpinBox::up-button {
 
 #SettingsDangerButton[pressed="true"] {
   background-color: #7a2622;
+}
+
+/************************************************************************/
+/*     Theme picker (Settings > System)                                 */
+/************************************************************************/
+
+#ThemeChip {
+  border: 2px solid #2c3139;
+  border-radius: 4px;
+  background-color: #181b20;
+  color: #9aa3ad;
+  font-size: 14px;
+  font-weight: bold;
+  text-align: center;
+  padding: 0 6px;
+}
+
+#ThemeChip[selected="true"] {
+  border-color: @accent;
+  color: #ffffff;
+}
+
+#AccentPicker {
+  background-color: transparent;
 }

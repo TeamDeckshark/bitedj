@@ -30,7 +30,7 @@
               <SearchBox>
                 <ObjectName>SearchBox</ObjectName>
                 <Size>120me,40p</Size>
-                <BgColor>#120c07</BgColor>
+                <BgColor><Variable name="theme_field"/></BgColor>
                 <FgColor>#e5e6ea</FgColor>
               </SearchBox>
               <PushButton>

@@ -156,7 +156,7 @@
                   <WidgetGroup>
                     <ObjectName>BeatFX_DeckRouting</ObjectName>
                     <Layout>horizontal</Layout>
-                    <Size>0me,40f</Size>
+                    <Size>0me,48f</Size>
                     <Children>
                       <PushButton>
                         <ObjectName>BeatFX_DeckAssign1</ObjectName>
@@ -283,8 +283,8 @@
                       <VuMeter>
                         <ObjectName>BeatFX_MixMeter</ObjectName>
                         <Size>0me,10f</Size>
-                        <PathBack scalemode="STRETCH">icons/effect_meter_bg.png</PathBack>
-                        <PathVu scalemode="STRETCH">icons/effect_meter_fg.png</PathVu>
+                        <PathBack scalemode="STRETCH"><Variable name="theme_icons"/>/effect_meter_bg.png</PathBack>
+                        <PathVu scalemode="STRETCH"><Variable name="theme_icons"/>/effect_meter_fg.png</PathVu>
                         <Horizontal>true</Horizontal>
                         <PeakHoldSize>0</PeakHoldSize>
                         <PeakHoldTime>0</PeakHoldTime>

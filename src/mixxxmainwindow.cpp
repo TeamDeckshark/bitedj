@@ -50,6 +50,7 @@
 #include "skin/highcontrast.h"
 #include "skin/legacy/launchimage.h"
 #include "skin/skinloader.h"
+#include "skin/skintheme.h"
 #include "skin/waveformorientation.h"
 #include "soundio/soundmanager.h"
 #include "sources/soundsourceproxy.h"
@@ -404,6 +405,14 @@ void MixxxMainWindow::initialize() {
                 &WaveformOrientation::verticalChanged,
                 this,
                 &MixxxMainWindow::slotWaveformOrientationChanged);
+    }
+    // Bite DJ: a theme's colours are baked into every stylesheet and skin
+    // image when the skin is parsed, so a new palette is a skin reload too.
+    if (SkinTheme* pSkinTheme = SkinTheme::tryInstance()) {
+        connect(pSkinTheme,
+                &SkinTheme::paletteChanged,
+                this,
+                &MixxxMainWindow::slotSkinThemeChanged);
     }
 #ifndef __APPLE__
     connect(m_pPrefDlg,
@@ -1227,6 +1236,10 @@ void MixxxMainWindow::slotWaveformOrientationChanged(bool vertical) {
     Q_UNUSED(vertical);
     rebootMixxxViewDeferred(tr("Switching waveform layout..."),
             tr("Waveform layout applied"));
+}
+
+void MixxxMainWindow::slotSkinThemeChanged() {
+    rebootMixxxViewDeferred(tr("Applying theme..."), tr("Theme applied"));
 }
 
 void MixxxMainWindow::rebootMixxxViewDeferred(

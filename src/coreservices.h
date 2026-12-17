@@ -33,6 +33,7 @@ class CrossfaderAssignLock;
 class DeckLayer;
 class HighContrast;
 class WaveformOrientation;
+class SkinTheme;
 
 namespace mixxx {
 
@@ -169,6 +170,7 @@ class CoreServices : public QObject {
     std::unique_ptr<HighContrast> m_pHighContrast;
     std::unique_ptr<CharacterPriority> m_pCharacterPriority;
     std::unique_ptr<WaveformOrientation> m_pWaveformOrientation;
+    std::unique_ptr<SkinTheme> m_pSkinTheme;
 
     Timer m_runtime_timer;
     const CmdlineArgs& m_cmdlineArgs;
