@@ -1296,6 +1296,26 @@ WBeatSpinBox::up-button {
   image: url(@icons/quantize_on.svg) no-repeat center center;
 }
 
+/* Library preview button (one per row, PreviewButtonDelegate): the same
+ * toggle look. Idle is a grey play triangle on the dark surface; checked
+ * (this track is playing in the preview deck) is the accent outline over the
+ * accent tint with a pause glyph in the accent text colour, from the theme's
+ * icon cache. Margin keeps neighbouring rows' buttons from touching. */
+#LibraryPreviewButton {
+  background-color: #0d0f12;
+  border: 1px solid #3a3a3a;
+  border-radius: 2px;
+  image: url(skin:icons/preview_play.svg) no-repeat center center;
+  margin: 1px;
+  padding: 2px;
+}
+
+#LibraryPreviewButton:checked {
+  background-color: @accent_tint;
+  border-color: @accent;
+  image: url(@icons/preview_pause_on.svg) no-repeat center center;
+}
+
 /************************************************************************/
 /*     Tabs                                                             */
 /************************************************************************/

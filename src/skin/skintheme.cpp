@@ -38,6 +38,7 @@ const QStringList kAccentIcons{
         QStringLiteral("knob.svg"),
         QStringLiteral("quantize_on.svg"),
         QStringLiteral("keylock_on.svg"),
+        QStringLiteral("preview_pause_on.svg"),
 };
 const QSize kMeterSize(282, 9);
 
