@@ -42,7 +42,7 @@
               <EffectParameterKnobComposed>
                 <ObjectName>BeatFX_ParamKnob</ObjectName>
                 <Size>40f,40f</Size>
-                <Knob scalemode="STRETCH_ASPECT">icons/knob.svg</Knob>
+                <Knob scalemode="STRETCH_ASPECT"><Variable name="theme_icons"/>/knob.svg</Knob>
                 <MinAngle>-230</MinAngle>
                 <MaxAngle>50</MaxAngle>
                 <EffectRack><Variable name="rack"/></EffectRack>

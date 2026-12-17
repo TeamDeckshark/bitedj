@@ -40,6 +40,7 @@
 #include "skin/characterpriority.h"
 #include "skin/highcontrast.h"
 #include "skin/skincontrols.h"
+#include "skin/skintheme.h"
 #include "skin/waveformorientation.h"
 #include "soundio/soundmanager.h"
 #include "sources/soundsourceproxy.h"
@@ -557,6 +558,11 @@ void CoreServices::initialize(QApplication* pApp) {
     // horizontal Play-page waveform templates off it, so it has to exist
     // before the skin parses too.
     m_pWaveformOrientation = std::make_unique<WaveformOrientation>(pConfig);
+
+    // Bite DJ: skin theme. The parser fills the stylesheet's colour tokens and
+    // the theme's skin variables from it, so it too must exist before the skin
+    // parses.
+    m_pSkinTheme = std::make_unique<SkinTheme>(pConfig);
 
     // Bite DJ: in-skin audio device picker singleton. Constructed after
     // Notifications (it publishes status via Notifications::publish) and

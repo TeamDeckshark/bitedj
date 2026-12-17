@@ -1277,26 +1277,29 @@ void WOverview::drawPickupPosition(QPainter* pPainter) {
         pPainter->setTransform(QTransform(0, 1, 1, 0, 0, 0));
     }
 
-    // draw dark play position outlines
-    pPainter->setPen(QPen(QBrush(m_backgroundColor), m_scaleFactor));
-    pPainter->setOpacity(0.5);
-    pPainter->drawLine(m_iPickupPos + 1, 0, m_iPickupPos + 1, breadth());
-    pPainter->drawLine(m_iPickupPos - 1, 0, m_iPickupPos - 1, breadth());
+    // A 2px line in the play position colour on a solid 4px dark band, with
+    // filled 5px flags top and bottom. The thinner 1px line on half-opaque
+    // outlines vanished on dense, colourful (e.g. rekordbox RGB) overviews.
+    const qreal x = m_iPickupPos + 0.5;
+    const qreal len = breadth();
+    const qreal flag = 5 * m_scaleFactor;
 
-    // draw colored play position line
-    pPainter->setPen(QPen(m_playPosColor, m_scaleFactor));
+    pPainter->setRenderHint(QPainter::Antialiasing, true);
     pPainter->setOpacity(1.0);
-    pPainter->drawLine(m_iPickupPos, 0, m_iPickupPos, breadth());
 
-    // draw triangle at the top
-    pPainter->drawLine(m_iPickupPos - 2, 0, m_iPickupPos, 2);
-    pPainter->drawLine(m_iPickupPos, 2, m_iPickupPos + 2, 0);
-    pPainter->drawLine(m_iPickupPos - 2, 0, m_iPickupPos + 2, 0);
+    pPainter->setPen(QPen(QBrush(m_backgroundColor), 4 * m_scaleFactor, Qt::SolidLine, Qt::FlatCap));
+    pPainter->drawLine(QLineF(x, 0, x, len));
 
-    // draw triangle at the bottom
-    pPainter->drawLine(m_iPickupPos - 2, breadth() - 1, m_iPickupPos, breadth() - 3);
-    pPainter->drawLine(m_iPickupPos, breadth() - 3, m_iPickupPos + 2, breadth() - 1);
-    pPainter->drawLine(m_iPickupPos - 2, breadth() - 1, m_iPickupPos + 2, breadth() - 1);
+    pPainter->setPen(QPen(m_playPosColor, 2 * m_scaleFactor, Qt::SolidLine, Qt::FlatCap));
+    pPainter->drawLine(QLineF(x, 0, x, len));
+
+    // Triangles pointing at the waveform, outlined so they read on any colour.
+    const QPolygonF top{QPointF(x - flag, 0), QPointF(x + flag, 0), QPointF(x, flag)};
+    const QPolygonF bottom{QPointF(x - flag, len), QPointF(x + flag, len), QPointF(x, len - flag)};
+    pPainter->setPen(QPen(QBrush(m_backgroundColor), m_scaleFactor));
+    pPainter->setBrush(m_playPosColor);
+    pPainter->drawPolygon(top);
+    pPainter->drawPolygon(bottom);
 }
 
 void WOverview::drawTimeRuler(QPainter* pPainter) {
