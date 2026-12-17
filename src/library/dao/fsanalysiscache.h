@@ -52,6 +52,13 @@ class FsAnalysisCache {
     /// Returns an empty list on a cache miss or if the filesystem is unavailable.
     QList<AnalysisDao::AnalysisInfo> getAnalysesForTrack(const QString& trackLocation);
 
+    /// Load only the cached waveform summary for the track at `trackLocation`,
+    /// for showing a track without loading it (the library's preview column).
+    /// Unlike the other accessors this never creates a drive's cache: on a
+    /// drive that has none yet it returns nullopt, so browsing writes nothing.
+    std::optional<AnalysisDao::AnalysisInfo> getWaveSummaryForTrack(
+            const QString& trackLocation);
+
     /// Persist the waveform and waveform summary for the track at `trackLocation`
     /// to its filesystem's cache. Returns false (and logs) if the filesystem is
     /// not writable; pending blobs are saved on success.

@@ -329,6 +329,49 @@ QList<AnalysisDao::AnalysisInfo> FsAnalysisCache::getAnalysesForTrack(
     return analyses;
 }
 
+std::optional<AnalysisDao::AnalysisInfo> FsAnalysisCache::getWaveSummaryForTrack(
+        const QString& trackLocation) {
+    const QStorageInfo storage(QFileInfo(trackLocation).absoluteFilePath());
+    if (!storage.isValid() || !storage.isReady() ||
+            !QFileInfo::exists(QDir(storage.rootPath())
+                            .filePath(kCacheDirName + QChar('/') + kCacheDbName))) {
+        return std::nullopt;
+    }
+
+    QMutexLocker locker(&m_handlesMutex);
+    QString relPath;
+    QSqlDatabase db = databaseForTrack(trackLocation, &relPath);
+    if (!db.isValid() || !db.isOpen()) {
+        return std::nullopt;
+    }
+
+    QSqlQuery query(db);
+    query.prepare(QStringLiteral(
+            "SELECT description, version, data_checksum, data "
+            "FROM waveform_cache WHERE relpath = :relpath AND type = :type"));
+    query.bindValue(QStringLiteral(":relpath"), relPath);
+    query.bindValue(QStringLiteral(":type"), static_cast<int>(AnalysisDao::TYPE_WAVESUMMARY));
+    if (!query.exec()) {
+        qWarning() << "FsAnalysisCache: query failed for" << relPath
+                   << query.lastError().text();
+        return std::nullopt;
+    }
+    if (!query.next()) {
+        return std::nullopt;
+    }
+    const QByteArray compressedData = query.value(3).toByteArray();
+    if (checksumOf(compressedData) != query.value(2).toInt()) {
+        qWarning() << "FsAnalysisCache: corrupt cache entry for" << relPath;
+        return std::nullopt;
+    }
+    AnalysisDao::AnalysisInfo info;
+    info.type = AnalysisDao::TYPE_WAVESUMMARY;
+    info.description = query.value(0).toString();
+    info.version = query.value(1).toString();
+    info.data = qUncompress(compressedData);
+    return info;
+}
+
 bool FsAnalysisCache::saveAnalysis(
         QSqlDatabase& db,
         const QString& relPath,

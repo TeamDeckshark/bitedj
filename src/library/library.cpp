@@ -42,6 +42,7 @@
 #include "library/trackset/playlistfeature.h"
 #include "library/trackset/setlogfeature.h"
 #include "library/traktor/traktorfeature.h"
+#include "library/waveformpreviewcache.h"
 #include "mixer/playermanager.h"
 #include "moc_library.cpp"
 #include "notifications/notifications.h"
@@ -108,6 +109,10 @@ Library::Library(
           m_pCrateFeature(nullptr),
           m_pAnalysisFeature(nullptr) {
     qRegisterMetaType<LibraryRemovalType>("LibraryRemovalType");
+
+    // Bite DJ: the waveforms the library's preview column shows. Parented to
+    // this, so it goes, and stops its reading thread, with the library.
+    new WaveformPreviewCache(pConfig, this);
 
     m_pKeyNotation.reset(
             new ControlObject(mixxx::library::prefs::kKeyNotationConfigKey));

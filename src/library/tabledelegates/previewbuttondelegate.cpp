@@ -5,6 +5,7 @@
 #include <QStyleOptionButton>
 
 #include "control/controlproxy.h"
+#include "library/tabledelegates/waveformpreviewdelegate.h"
 #include "mixer/playerinfo.h"
 #include "mixer/playermanager.h"
 #include "moc_previewbuttondelegate.cpp"
@@ -15,6 +16,19 @@ namespace {
 constexpr int kPreviewDeckIndex = 0;
 
 const QString kPreviewDeckGroup = PlayerManager::groupForPreviewDeck(kPreviewDeckIndex);
+
+// Bite DJ: when the cell is wide enough, the play button is a square at its
+// left and the track's waveform fills the rest (see WaveformPreviewDelegate).
+// A narrow cell holds only the button, as upstream.
+constexpr int kMinWaveformWidthInRowHeights = 2;
+
+QRect buttonRect(const QRect& cellRect) {
+    const int side = cellRect.height();
+    if (cellRect.width() < side * (1 + kMinWaveformWidthInRowHeights)) {
+        return cellRect;
+    }
+    return QRect(cellRect.topLeft(), QSize(side, side));
+}
 
 inline TrackModel* trackModel(QTableView* pTableView) {
     VERIFY_OR_DEBUG_ASSERT(pTableView) {
@@ -69,6 +83,8 @@ PreviewButtonDelegate::PreviewButtonDelegate(
 
     // We need to hide the button that it is not painted by the QObject tree
     m_pButton->hide();
+
+    WaveformPreviewDelegate::repaintOnPreviewLoaded(this, parent);
 
     connect(m_pTableView,
             &QTableView::entered,
@@ -135,6 +151,14 @@ void PreviewButtonDelegate::paintItem(QPainter* painter,
                                       const QModelIndex& index) const {
     paintItemBackground(painter, option, index);
 
+    const QRect buttonCell = buttonRect(option.rect);
+    if (buttonCell != option.rect) {
+        WaveformPreviewDelegate::paintWaveform(painter,
+                option.rect.adjusted(buttonCell.width(), 0, 0, 0),
+                m_pTableView,
+                index);
+    }
+
     // Let the editor paint in this case
     if (index == m_currentEditedCellIndex) {
         return;
@@ -148,15 +172,15 @@ void PreviewButtonDelegate::paintItem(QPainter* painter,
     // calling its render method directly. Every resize/translate of a widget
     // causes Qt to flush the backing store, so we need to avoid this whenever
     // possible.
-    if (option.rect.size() != m_pButton->size()) {
-        m_pButton->setFixedSize(option.rect.size());
+    if (buttonCell.size() != m_pButton->size()) {
+        m_pButton->setFixedSize(buttonCell.size());
     }
 
     // Update check state
     m_pButton->setChecked(isTrackLoadedInPreviewDeckAndPlaying(index));
 
     // Render button at the desired position.
-    painter->translate(option.rect.topLeft());
+    painter->translate(buttonCell.topLeft());
 
     // Avoid QWidget::render and call the equivalent of QPushButton::paintEvent
     // directly.
@@ -167,7 +191,7 @@ void PreviewButtonDelegate::updateEditorGeometry(QWidget* editor,
                                                  const QStyleOptionViewItem& option,
                                                  const QModelIndex& index) const {
     Q_UNUSED(index);
-    editor->setGeometry(option.rect);
+    editor->setGeometry(buttonRect(option.rect));
 }
 
 QSize PreviewButtonDelegate::sizeHint(const QStyleOptionViewItem& option,
