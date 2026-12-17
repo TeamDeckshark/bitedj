@@ -64,6 +64,9 @@ const ColumnSpec kSpecs[] = {
         {&LIBRARYTABLE_BPM, true, 1},
         {&LIBRARYTABLE_KEY, true, 1},
         {&LIBRARYTABLE_DURATION, true, 1},
+        // The track's waveform where there is no preview deck (see
+        // WaveformPreviewDelegate), like rekordbox's preview column.
+        {&LIBRARYTABLE_PREVIEW, true, 2},
         // Curated default-hidden columns (have UI in settings.xml).
         {&LIBRARYTABLE_GENRE, false, 2},
         {&LIBRARYTABLE_RATING, false, 1},
@@ -85,7 +88,6 @@ const ColumnSpec kSpecs[] = {
         {&LIBRARYTABLE_CHANNELS, false, 1},
         {&LIBRARYTABLE_DATETIMEADDED, false, 1},
         {&LIBRARYTABLE_LAST_PLAYED_AT, false, 1},
-        {&LIBRARYTABLE_PREVIEW, false, 1},
         {&LIBRARYTABLE_COLOR, false, 1},
         {&LIBRARYTABLE_COVERART, false, 1},
         {&TRACKLOCATIONSTABLE_LOCATION, false, 1},

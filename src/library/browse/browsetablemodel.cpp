@@ -18,6 +18,7 @@
 #include "library/rekordbox/rekordboxkeydisplay.h"
 #include "library/tabledelegates/defaultdelegate.h"
 #include "library/tabledelegates/previewbuttondelegate.h"
+#include "library/tabledelegates/waveformpreviewdelegate.h"
 #include "library/trackcollection.h"
 #include "library/trackcollectionmanager.h"
 #include "mixer/playerinfo.h"
@@ -776,8 +777,13 @@ bool BrowseTableModel::isColumnSortable(int column) const {
 QAbstractItemDelegate* BrowseTableModel::delegateForColumn(const int i, QObject* pParent) {
     WLibraryTableView* pTableView = qobject_cast<WLibraryTableView*>(pParent);
     DEBUG_ASSERT(pTableView);
-    if (PlayerInfo::instance().numPreviewDecks() > 0 && i == COLUMN_PREVIEW) {
-        return new PreviewButtonDelegate(pTableView, i);
+    if (i == COLUMN_PREVIEW) {
+        // Bite DJ: with no preview deck, the track's waveform instead of a
+        // play button (see BaseTrackTableModel::delegateForColumn()).
+        if (PlayerInfo::instance().numPreviewDecks() > 0) {
+            return new PreviewButtonDelegate(pTableView, i);
+        }
+        return new WaveformPreviewDelegate(pTableView);
     }
     // Custom delegate on every text column so a flagged row renders in its
     // missing/played colour despite the skin's QSS text colour, and so the

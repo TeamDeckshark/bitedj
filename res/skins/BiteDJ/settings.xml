@@ -857,6 +857,12 @@
                     <SetVariable name="Label">BPM</SetVariable>
                     <SetVariable name="SizeConfigKey">[Library],column_size_bpm</SetVariable>
                   </Template>
+                  <!-- The preview column: the track's waveform, as rekordbox
+                       shows it (WaveformPreviewDelegate). OFF hides it. -->
+                  <Template src="skin:templates/library_column_row.xml">
+                    <SetVariable name="Label">Wave</SetVariable>
+                    <SetVariable name="SizeConfigKey">[Library],column_size_preview</SetVariable>
+                  </Template>
                 </Children>
               </WidgetGroup>
 
