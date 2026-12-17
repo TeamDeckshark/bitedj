@@ -1714,20 +1714,29 @@ WBeatSpinBox::up-button {
 }
 
 /* System -> Theme: colours, Night / Day and Import under the SCREEN row,
- * with the same chrome as that row (inset, padding, label size). */
+ * with the same inset and label size as that row. */
 #ThemeRow {
   background-color: #101215;
   border-radius: 4px;
   margin-bottom: 8px;
-  padding: 8px 16px;
+  padding: 4px 16px;
   qproperty-layoutAlignment: 'AlignVCenter';
   qproperty-layoutSpacing: 8;
 }
 
+/* Compact at the 800x480 panel: the row has to fit label, chips, strip,
+ * Night / Day and Import in 768px and still leave the USB list a drive row,
+ * so its controls use the 12px size of the General rows. */
 #ThemeRow #SettingsSegmentLeft,
 #ThemeRow #SettingsSegmentRight {
+  font-size: 12px;
   min-width: 0;
   padding: 0 6px;
+}
+
+#ThemeRow #SettingsActionButton,
+#ThemeRow #ThemeChip {
+  font-size: 12px;
 }
 
 #GeneralCol #SettingsActionButton {

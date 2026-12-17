@@ -1275,12 +1275,12 @@
               <WidgetGroup>
                 <ObjectName>ThemeRow</ObjectName>
                 <Layout>horizontal</Layout>
-                <Size>0me,64f</Size>
+                <Size>0me,56f</Size>
                 <Children>
                   <Label>
                     <ObjectName>SettingsRowLabel</ObjectName>
                     <Text>Theme</Text>
-                    <Size>78f,0me</Size>
+                    <Size>64f,0me</Size>
                   </Label>
                   <ThemePicker>
                     <ObjectName>ThemePicker</ObjectName>
@@ -1288,14 +1288,14 @@
                   </ThemePicker>
                   <AccentPicker>
                     <ObjectName>AccentPicker</ObjectName>
-                    <Size>200f,40f</Size>
+                    <Size>128f,40f</Size>
                   </AccentPicker>
                   <!-- Night / Day (high contrast for daylight) sits with the
                        colours: both decide how the screen looks. -->
                   <WidgetGroup>
                     <ObjectName>ScreenModeSegmented</ObjectName>
                     <Layout>horizontal</Layout>
-                    <Size>132f,40f</Size>
+                    <Size>120f,40f</Size>
                     <Children>
                       <Template src="skin:templates/setting_segment_button.xml">
                         <SetVariable name="ObjectName">SettingsSegmentLeft</SetVariable>
@@ -1313,7 +1313,7 @@
                   </WidgetGroup>
                   <PushButton>
                     <ObjectName>SettingsActionButton</ObjectName>
-                    <Size>72f,40f</Size>
+                    <Size>64f,40f</Size>
                     <NumberStates>1</NumberStates>
                     <State>
                       <Number>0</Number>

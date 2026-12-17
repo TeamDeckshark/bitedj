@@ -18,6 +18,8 @@ namespace {
 const char* kChipObjectName = "ThemeChip";
 const char* kSelectedProperty = "selected";
 const QSize kSwatchSize(12, 12);
+// The swatch on its own, when the chips are too narrow for names.
+const QSize kSwatchOnlySize(18, 18);
 
 // The strip's saturation and value: those of the default orange accent, so
 // every hue lands at the same weight on the dark panels.
@@ -30,7 +32,8 @@ void restyle(QStyle* pStyle, QWidget* pWidget) {
 }
 
 QIcon swatch(const QColor& color) {
-    QPixmap pixmap(kSwatchSize);
+    // Drawn at the larger size; QIcon scales it down for the named chips.
+    QPixmap pixmap(kSwatchOnlySize);
     pixmap.fill(color);
     return QIcon(pixmap);
 }
@@ -98,16 +101,22 @@ void WThemePicker::resizeEvent(QResizeEvent* e) {
 }
 
 void WThemePicker::applyElidedLabels() {
+    // Names only when every one fits whole; otherwise every chip shows just a
+    // larger swatch. A cut name ("Gra...") reads worse than a colour, and a
+    // row mixing names and bare swatches reads as two kinds of control. On the
+    // 800x480 panel the System page leaves the chips too narrow for names.
+    // The inset is the #ThemeChip border and padding, the swatch and its gap.
+    const int inset = 2 * 2 + 2 * 6 + kSwatchSize.width() + 6;
+    bool allFit = !m_chips.isEmpty();
+    for (int i = 0; i < m_chips.size() && allFit; ++i) {
+        const QPushButton* pChip = m_chips.at(i);
+        allFit = pChip->fontMetrics().horizontalAdvance(m_labels.at(i)) <=
+                pChip->width() - inset;
+    }
     for (int i = 0; i < m_chips.size(); ++i) {
         QPushButton* pChip = m_chips.at(i);
-        // Room for the chip's padding and the swatch beside the text.
-        const int inset = 24 + kSwatchSize.width() + 4;
-        const int available = pChip->width() - inset;
-        if (available <= 0) {
-            continue;
-        }
-        pChip->setText(pChip->fontMetrics().elidedText(
-                m_labels.at(i), Qt::ElideRight, available));
+        pChip->setText(allFit ? m_labels.at(i) : QString());
+        pChip->setIconSize(allFit ? kSwatchSize : kSwatchOnlySize);
     }
 }
 
