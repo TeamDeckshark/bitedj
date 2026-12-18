@@ -1557,6 +1557,8 @@ if(BUILD_TESTING)
     src/test/broadcastprofile_test.cpp
     src/test/broadcastsettings_test.cpp
     src/test/cache_test.cpp
+    src/test/cfxfiltereffect_test.cpp
+    src/test/cfxmode_test.cpp
     src/test/channelhandle_test.cpp
     src/test/chrono_clock_resolution_test.cpp
     src/test/colorconfig_test.cpp
@@ -1589,6 +1591,7 @@ if(BUILD_TESTING)
     #src/test/effectchainslottest.cpp
     src/test/effectbeatperiod_test.cpp
     src/test/effectmetaknobdefault_test.cpp
+    src/test/effectslotnewparameter_test.cpp
     src/test/enginebufferscalelineartest.cpp
     src/test/enginebuffertest.cpp
     src/test/enginefilterbiquadtest.cpp
