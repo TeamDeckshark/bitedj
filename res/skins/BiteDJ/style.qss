@@ -670,6 +670,33 @@ WPushButton[value="1"]:hover {
   padding: 0;
 }
 
+#BeatFX_CfxSmartNote {
+  color: #a7a9ac;
+  font-size: 13px;
+}
+
+#BeatFX_SmartCfx,
+#BeatFX_SmartCfxPreset {
+  background-color: transparent;
+  border: 2px solid #855ea7;
+  border-radius: 4px;
+  color: #a7a9ac;
+  font-size: 13px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+
+#BeatFX_SmartCfx[displayValue="1"] {
+  background-color: #855ea7;
+  color: #e7e8e9;
+}
+
+#BeatFX_SmartCfx[pressed="true"],
+#BeatFX_SmartCfxPreset[pressed="true"] {
+  background-color: #5d3b7a;
+  color: #e7e8e9;
+}
+
 #BeatFX_MixMeter {
   padding: 0 1px;
 }

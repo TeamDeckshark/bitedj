@@ -668,6 +668,15 @@ to live on the unit.
   SWP). An effect parameter that a saved preset does not mention (one added
   since) is now loaded instead of hidden, which is what lets existing installs
   see the new mode.
+- **Smart CFX**, as on rekordbox (the SMART row on the FX page; SMART CFX on the
+  DDJ-FLX4): one switch turns every deck's FILTER knob from its own CFX to one
+  preset: Phantom Echo, Mobius Echo, Vaporize, Noise Chopper, Cyberjet,
+  Cyberpitch or Twister. The knob is quiet at its centre and plays the preset
+  toward either stop; switching off brings each deck's own CFX back. SHIFT +
+  SMART CFX, or a tap on the preset name, steps the preset. Controls:
+  `[SmartCFX],enabled`, `preset`, `next_preset`, `prev_preset`, `num_presets`;
+  presets in `res/effects/smartcfx`. The preset is remembered; Smart CFX starts
+  off. rekordbox's Reflect Echo is not there: it needs a reverse echo.
 - Per-effect parameters persist across BeatFX switches.
 - FX pane split into FX and Pitch, with pitch up/down in the UI; later split again
   into Key vs. FX sub-panels, with tests for keyfx. Fixed slight row expansion when

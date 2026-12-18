@@ -517,6 +517,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/effects/effectparameterslotbase.cpp
   src/effects/effectslot.cpp
   src/effects/effectsmanager.cpp
+  src/effects/smartcfx.cpp
   src/effects/effectsmessenger.cpp
   src/effects/presets/effectchainpreset.cpp
   src/effects/presets/effectchainpresetmanager.cpp
@@ -1674,6 +1675,7 @@ if(BUILD_TESTING)
     src/test/settingsgenerallayout_test.cpp
     src/test/signalpathtest.cpp
     src/test/skincontext_test.cpp
+    src/test/smartcfx_test.cpp
     src/test/softtakeover_test.cpp
     src/test/soundproxy_test.cpp
     src/test/soundsourceproviderregistrytest.cpp

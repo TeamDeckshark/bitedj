@@ -17,6 +17,7 @@
 #include "util/class.h"
 
 class EngineEffectsManager;
+class SmartCfx;
 
 /// EffectsManager initializes and shuts down the effects system. It creates and
 /// destroys a fixed set of StandardEffectChains on Mixxx startup/shutdown
@@ -44,7 +45,15 @@ class EffectsManager {
             const QString& deckGroupName) const {
         return m_quickEffectChains.value(deckGroupName);
     }
+    /// <deck group, QuickEffect chain>
+    const QHash<QString, QuickEffectChainPointer>& quickEffectChains() const {
+        return m_quickEffectChains;
+    }
     EffectChainPointer getStandardEffectChain(int unitNumber) const;
+    /// Null until setup().
+    SmartCfx* smartCfx() const {
+        return m_pSmartCfx.get();
+    }
     EffectChainPointer getOutputEffectChain() const;
 
     EngineEffectsManager* getEngineEffectsManager() const {
@@ -130,6 +139,10 @@ class EffectsManager {
     // are instantiated during setup(), well before SystemSettings comes up;
     // creating it any later would leave those proxies pointing at nothing.
     std::unique_ptr<ControlPushButton> m_pEqMode;
+
+    // Bite DJ: [SmartCFX], created in setup() once the QuickEffect chains
+    // are loaded. See effects/smartcfx.h.
+    std::unique_ptr<SmartCfx> m_pSmartCfx;
 
     // The master Graphic EQ's band gains, mirrored into mixxx.cfg as they
     // change so they survive a power-off (see setup()).

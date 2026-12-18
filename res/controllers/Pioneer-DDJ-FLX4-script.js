@@ -30,10 +30,10 @@
 //
 //      * RELOOP/EXIT starts a 4 beat loop when no loop has been made yet
 //
-//      * SMART CFX: steps both decks' CFX mode (what the FILTER knobs do:
-//                   Filter, Crush, Sweep) to the next one, kept in step.
-//                   SHIFT + SMART CFX steps back. Lit while a deck is not
-//                   on Filter.
+//      * SMART CFX: as on rekordbox. Turns Smart CFX on or off for every
+//                   deck: the FILTER knobs play the Smart CFX preset (quiet
+//                   at the centre) instead of each deck's own CFX. SHIFT +
+//                   SMART CFX steps to the next preset. Lit while on.
 //
 //  Not implemented (after discussion and trial attempts):
 //      * Loop Section:
@@ -281,15 +281,12 @@ PioneerDDJFLX4.init = function() {
         engine.makeConnection("[EffectRack1_EffectUnit1_Effect" + i +"]", "enabled", PioneerDDJFLX4.toggleFxLight);
     }
 
-    // SMART CFX LED follows both decks' CFX mode. DeckLayer moves these
-    // connections when the controller switches decks.
-    PioneerDDJFLX4.cfxGroups.forEach(function(group) {
-        const connection = engine.makeConnection(
-            group, "button_parameter1", PioneerDDJFLX4.smartCfxLight);
-        if (connection) {
-            connection.trigger();
-        }
-    });
+    // SMART CFX LED follows Smart CFX, on or off.
+    const smartCfxConnection = engine.makeConnection(
+        "[SmartCFX]", "enabled", PioneerDDJFLX4.smartCfxLight);
+    if (smartCfxConnection) {
+        smartCfxConnection.trigger();
+    }
 
     // Bite DJ: jog mode is chosen in the in-skin General settings tab via the
     // [BiteDJ],vinyl_mode CO (1 = Vinyl/scratch, 0 = CDJ/pitch-bend). Subscribe
@@ -513,46 +510,25 @@ PioneerDDJFLX4.beatFxSwitchDeck = [false, false];
 // Smart CFX
 //
 
-// What each deck's FILTER knob does is the CFX Filter effect's "mode" button
-// parameter on the deck's QuickEffect: 0 = Filter, 1 = Crush, 2 = Sweep
-// (src/effects/cfxmode.h). [Channel1] / [Channel2] follow the deck layer.
-PioneerDDJFLX4.cfxGroups = [
-    "[QuickEffectRack1_[Channel1]_Effect1]",
-    "[QuickEffectRack1_[Channel2]_Effect1]",
-];
-PioneerDDJFLX4.cfxModeCount = 3;
-
-// Steps both decks to the mode after (or before) the left deck's, so a press
-// always leaves them in step. A deck whose QuickEffect has no mode (another
-// effect loaded) is left alone.
-PioneerDDJFLX4.stepCfxMode = function(direction) {
-    const count = PioneerDDJFLX4.cfxModeCount;
-    const current = Math.round(engine.getValue(PioneerDDJFLX4.cfxGroups[0], "button_parameter1"));
-    const next = (((current + direction) % count) + count) % count;
-    PioneerDDJFLX4.cfxGroups.forEach(function(group) {
-        if (engine.getValue(group, "button_parameter1_loaded")) {
-            engine.setValue(group, "button_parameter1", next);
-        }
-    });
-};
+// Smart CFX is one switch for every deck ([SmartCFX], src/effects/smartcfx.h):
+// on, both FILTER knobs play the Smart CFX preset; off, each deck's own CFX
+// (Filter, Crush or Sweep, chosen on the screen) comes back. As on rekordbox,
+// SMART CFX turns it on and off and SHIFT + SMART CFX picks the next preset.
 
 PioneerDDJFLX4.smartCfxPressed = function(_channel, _control, value) {
     if (value === 0) { return; }
 
-    PioneerDDJFLX4.stepCfxMode(1);
+    script.toggleControl("[SmartCFX]", "enabled");
 };
 
 PioneerDDJFLX4.smartCfxShiftPressed = function(_channel, _control, value) {
     if (value === 0) { return; }
 
-    PioneerDDJFLX4.stepCfxMode(-1);
+    script.triggerControl("[SmartCFX]", "next_preset");
 };
 
-PioneerDDJFLX4.smartCfxLight = function() {
-    const active = PioneerDDJFLX4.cfxGroups.some(function(group) {
-        return engine.getValue(group, "button_parameter1") !== 0;
-    });
-    PioneerDDJFLX4.toggleLight(PioneerDDJFLX4.lights.smartCfx, active);
+PioneerDDJFLX4.smartCfxLight = function(value) {
+    PioneerDDJFLX4.toggleLight(PioneerDDJFLX4.lights.smartCfx, value > 0);
 };
 
 PioneerDDJFLX4.applyBeatFxChannel = function(group) {

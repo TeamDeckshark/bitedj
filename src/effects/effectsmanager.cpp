@@ -18,6 +18,7 @@
 #include "effects/presets/effectchainpreset.h"
 #include "effects/presets/effectpresetmanager.h"
 #include "effects/presets/effectxmlelements.h"
+#include "effects/smartcfx.h"
 #include "effects/visibleeffectslist.h"
 #include "engine/effects/engineeffectsmanager.h"
 #include "util/assert.h"
@@ -115,6 +116,10 @@ void EffectsManager::setup() {
     // readEffectsXml() is running is also initialized.
     m_initializedFromEffectsXml = true;
     readEffectsXml();
+
+    // Bite DJ: rekordbox-style Smart CFX over the QuickEffect chains just
+    // loaded; decks added later join in addDeck().
+    m_pSmartCfx = std::make_unique<SmartCfx>(m_pConfig, this);
 
     // The skin's Settings -> EQ page binds directly to this slot's parameter
     // COs and assumes the 8-band Graphic EQ, so the slot may never be empty
@@ -235,6 +240,9 @@ void EffectsManager::addDeck(const ChannelHandleAndGroup& deckHandleGroup) {
     // previous state.
     if (m_initializedFromEffectsXml) {
         readEffectsXmlSingleDeck(deckHandleGroup.m_name);
+        if (m_pSmartCfx) {
+            m_pSmartCfx->deckAdded(deckHandleGroup.m_name);
+        }
         // What was just loaded for the deck is already in the file.
         if (m_effectsXmlAutoSaveTimer.isActive()) {
             m_savedEffectsXml = effectsXml();
@@ -431,7 +439,12 @@ QByteArray EffectsManager::effectsXml() {
     while (qeIt.hasNext()) {
         qeIt.next();
         auto* pQuickEffectChain = qeIt.value().data();
-        auto pPreset = EffectChainPresetPointer::create(pQuickEffectChain);
+        // Bite DJ: while Smart CFX holds the knob, the deck's own chain is
+        // what it comes back to, so that is what is kept.
+        auto pPreset = m_pSmartCfx ? m_pSmartCfx->chainToSave(qeIt.key()) : nullptr;
+        if (!pPreset) {
+            pPreset = EffectChainPresetPointer::create(pQuickEffectChain);
+        }
         quickEffectChainPresets.insert(qeIt.key(), pPreset);
     }
 
