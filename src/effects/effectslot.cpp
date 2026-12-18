@@ -1,6 +1,7 @@
 #include "effects/effectslot.h"
 
 #include <QDebug>
+#include <algorithm>
 
 #include "control/controlencoder.h"
 #include "control/controlproxy.h"
@@ -413,6 +414,24 @@ void EffectSlot::loadEffectInner(const EffectManifestPointer pManifest,
                         m_loadedParameters[parameterType].append(pParameter);
                         break;
                     }
+                }
+            }
+
+            // Bite DJ: a parameter the preset does not mention at all, shown
+            // or hidden, is newer than the preset (an effect that gained a
+            // parameter since the preset or effects.xml was saved). Load it
+            // after the preset's own rather than hiding it, or its controls
+            // would stay unbound on every install that already has a preset.
+            for (const auto& pParameter : m_allParameters.value(parameterType)) {
+                const QString& id = pParameter->manifest()->id();
+                const auto& parameterPresets = pEffectPreset->getParameterPresets();
+                const bool mentioned = std::any_of(parameterPresets.begin(),
+                        parameterPresets.end(),
+                        [&id](const EffectParameterPreset& parameterPreset) {
+                            return parameterPreset.id() == id;
+                        });
+                if (!mentioned) {
+                    m_loadedParameters[parameterType].append(pParameter);
                 }
             }
         }
