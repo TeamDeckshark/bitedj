@@ -517,6 +517,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/effects/effectparameterslotbase.cpp
   src/effects/effectslot.cpp
   src/effects/effectsmanager.cpp
+  src/effects/smartcfx.cpp
   src/effects/effectsmessenger.cpp
   src/effects/presets/effectchainpreset.cpp
   src/effects/presets/effectchainpresetmanager.cpp
@@ -1557,6 +1558,8 @@ if(BUILD_TESTING)
     src/test/broadcastprofile_test.cpp
     src/test/broadcastsettings_test.cpp
     src/test/cache_test.cpp
+    src/test/cfxfiltereffect_test.cpp
+    src/test/cfxmode_test.cpp
     src/test/channelhandle_test.cpp
     src/test/chrono_clock_resolution_test.cpp
     src/test/colorconfig_test.cpp
@@ -1589,6 +1592,7 @@ if(BUILD_TESTING)
     #src/test/effectchainslottest.cpp
     src/test/effectbeatperiod_test.cpp
     src/test/effectmetaknobdefault_test.cpp
+    src/test/effectslotnewparameter_test.cpp
     src/test/enginebufferscalelineartest.cpp
     src/test/enginebuffertest.cpp
     src/test/enginefilterbiquadtest.cpp
@@ -1671,6 +1675,7 @@ if(BUILD_TESTING)
     src/test/settingsgenerallayout_test.cpp
     src/test/signalpathtest.cpp
     src/test/skincontext_test.cpp
+    src/test/smartcfx_test.cpp
     src/test/softtakeover_test.cpp
     src/test/soundproxy_test.cpp
     src/test/soundsourceproviderregistrytest.cpp

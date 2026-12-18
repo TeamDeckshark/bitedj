@@ -1,0 +1,41 @@
+<!DOCTYPE template>
+<!--
+  One deck's CFX mode on the FX page: what that deck's FILTER knob does,
+  stepped Filter -> Crush -> Sweep -> Filter by each tap. The mode is the
+  CFX Filter effect's own button parameter, so it lives on the deck's
+  QuickEffect ([QuickEffectRack1_[ChannelN]_Effect1],button_parameter1).
+  Like the deck's keylock and quantize it is not saved: Mixxx stores a
+  QuickEffect by preset name only, so every deck starts each launch on
+  Filter.
+
+  Variables:
+    deck:       the deck number, 1 to 4.
+    ObjectName: BeatFX_CfxMode, or BeatFX_CfxModeCompact for the four-deck
+                row, which also passes short names.
+    filter, crush, sweep: each state's text, deck number included
+                ("1 Filter"), whole, since a space between two variables
+                would be dropped by the parser.
+-->
+<Template>
+  <PushButton>
+    <ObjectName><Variable name="ObjectName"/></ObjectName>
+    <Size>0me,32f</Size>
+    <NumberStates>3</NumberStates>
+    <State>
+      <Number>0</Number>
+      <Text><Variable name="filter"/></Text>
+    </State>
+    <State>
+      <Number>1</Number>
+      <Text><Variable name="crush"/></Text>
+    </State>
+    <State>
+      <Number>2</Number>
+      <Text><Variable name="sweep"/></Text>
+    </State>
+    <Connection>
+      <ConfigKey>[QuickEffectRack1_[Channel<Variable name="deck"/>]_Effect1],button_parameter1</ConfigKey>
+      <EmitOnDownPress>true</EmitOnDownPress>
+    </Connection>
+  </PushButton>
+</Template>

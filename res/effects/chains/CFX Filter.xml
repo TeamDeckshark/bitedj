@@ -30,6 +30,13 @@
      <LinkInversion>0</LinkInversion>
      <Hidden>0</Hidden>
     </Parameter>
+    <Parameter>
+     <Id>mode</Id>
+     <Value>0</Value>
+     <LinkType>NONE</LinkType>
+     <LinkInversion>0</LinkInversion>
+     <Hidden>0</Hidden>
+    </Parameter>
    </Parameters>
   </Effect>
   <Effect/>
