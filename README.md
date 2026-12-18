@@ -657,6 +657,17 @@ to live on the unit.
   parameters a common "period in beats" unit, converting to each effect's native
   encoding and reporting the value the engine actually clamped to.
 - New **CFX Filter** effect.
+- **CFX mode per deck** (a CFX button per deck on the FX page): each deck's FILTER
+  knob acts as Filter, Crush (a bit crusher that deepens with travel, ahead of
+  the filter) or Sweep (a band-pass that narrows and moves down to the left, up
+  to the right). The mode is a button parameter of the CFX Filter effect,
+  `[QuickEffectRack1_[ChannelN]_Effect1],button_parameter1`, so the mappings are
+  unchanged and a controller mapping that addresses it follows the deck layer.
+  Like keylock and quantize it is not saved: every deck starts on Filter.
+  With four decks the row drops its label and uses short names (FLT / CRSH /
+  SWP). An effect parameter that a saved preset does not mention (one added
+  since) is now loaded instead of hidden, which is what lets existing installs
+  see the new mode.
 - Per-effect parameters persist across BeatFX switches.
 - FX pane split into FX and Pitch, with pitch up/down in the UI; later split again
   into Key vs. FX sub-panels, with tests for keyfx. Fixed slight row expansion when
