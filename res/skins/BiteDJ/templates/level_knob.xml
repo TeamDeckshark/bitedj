@@ -22,7 +22,7 @@
       <KnobComposed>
         <ObjectName>LevelKnobDial</ObjectName>
         <Size>0me,56f</Size>
-        <Knob scalemode="STRETCH_ASPECT">icons/knob.svg</Knob>
+        <Knob scalemode="STRETCH_ASPECT"><Variable name="theme_icons"/>/knob.svg</Knob>
         <!-- Symmetric sweep, not WKnobComposed's -230/50 default: unity gain
              is the pot's centre parameter, so it has to read as 12 o'clock
              with cut left and boost right. knob.svg's mark points up at 0. -->

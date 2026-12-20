@@ -23,6 +23,7 @@
 #include "moc_legacyskinparser.cpp"
 #include "skin/characterpriority.h"
 #include "skin/highcontrast.h"
+#include "skin/skintheme.h"
 #include "skin/legacy/colorschemeparser.h"
 #include "skin/legacy/launchimage.h"
 #include "skin/legacy/skincontext.h"
@@ -85,6 +86,7 @@
 #include "widget/wcontrollerlist.h"
 #include "widget/wrelatedsearch.h"
 #include "widget/wsamplerdrive.h"
+#include "widget/wthemepicker.h"
 #include "widget/wusblist.h"
 #include "widget/wversionlabel.h"
 #include "widget/wnotificationstrip.h"
@@ -429,6 +431,13 @@ QWidget* LegacySkinParser::parseSkin(const QString& skinPath, QWidget* pParent) 
 
     ColorSchemeParser::setupLegacyColorSchemes(skinDocument, m_pConfig, &m_style, m_pContext.get());
 
+    // Bite DJ: the theme's colours and images that live in skin XML rather
+    // than the stylesheet (see SkinTheme::skinVariables()).
+    const QHash<QString, QString> themeVariables = SkinTheme::skinVariables();
+    for (auto it = themeVariables.cbegin(); it != themeVariables.cend(); ++it) {
+        m_pContext->setVariable(it.key(), it.value());
+    }
+
     // don't parent till here so the first opengl waveform doesn't screw
     // up --bkgood
     // I'm disregarding this return value because I want to return the
@@ -467,7 +476,8 @@ LaunchImage* LegacySkinParser::parseLaunchImage(const QString& skinPath, QWidget
     QStringList skinPaths(skinPath);
     QDir::setSearchPaths("skin", skinPaths);
 
-    QString styleSheet = parseLaunchImageStyle(skinDocument);
+    // Bite DJ: the theme's accent and logo fill the launch style's @tokens.
+    QString styleSheet = SkinTheme::mapStyleSheet(parseLaunchImageStyle(skinDocument));
     // Transform relative 'skin:' urls into absolute paths.
     // See stylesheetAbsIconPaths() for details.
     LaunchImage* pLaunchImage = new LaunchImage(pParent, stylesheetAbsIconPaths(styleSheet));
@@ -580,6 +590,10 @@ QList<QWidget*> LegacySkinParser::parseNode(const QDomElement& node) {
         result = wrapWidget(parseStandardWidget<WControllerList>(node));
     } else if (nodeName == "SamplerDrive") {
         result = wrapWidget(parseStandardWidget<WSamplerDrive>(node));
+    } else if (nodeName == "ThemePicker") {
+        result = wrapWidget(parseStandardWidget<WThemePicker>(node));
+    } else if (nodeName == "AccentPicker") {
+        result = wrapWidget(parseStandardWidget<WAccentPicker>(node));
     } else if (nodeName == "UsbList") {
         result = wrapWidget(parseStandardWidget<WUsbList>(node));
     } else if (nodeName == "Display") {
@@ -2368,7 +2382,11 @@ QString LegacySkinParser::getStyleFromNode(const QDomNode& node) {
     // inversion rather than inside it, so daylight mode keeps transforming
     // exactly the sheet the skin author wrote; the family it splices in is
     // quoted, which the inverter passes through untouched either way.
-    return CharacterPriority::mapStyleSheet(HighContrast::mapStyleSheet(style));
+    //
+    // The theme's colours go in first (SkinTheme::mapStyleSheet fills the
+    // sheet's @tokens), so daylight mode inverts the themed sheet.
+    return CharacterPriority::mapStyleSheet(
+            HighContrast::mapStyleSheet(SkinTheme::mapStyleSheet(style)));
 }
 
 void LegacySkinParser::commonWidgetSetup(const QDomNode& node,

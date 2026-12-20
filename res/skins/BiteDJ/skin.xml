@@ -29,7 +29,7 @@
 	<LaunchImageStyle>
       LaunchImage { background-color: #000 }
 	  QLabel {
-	    image: url(skin:/images/bitedj_logo.png);
+	    image: url(@logo);
 	    margin-bottom: 12px;
         min-width: 522px;
         min-height: 292px;
@@ -41,7 +41,7 @@
         max-height: 8px;
 	  }
 	  QProgressBar::chunk {
-	    background-color: #c9372c;
+	    background-color: @accent;
 	  }
 	</LaunchImageStyle>
 
