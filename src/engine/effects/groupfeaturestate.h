@@ -10,6 +10,15 @@ struct GroupFeatureBeatLength {
     double scratch_rate;
 };
 
+/// Bite DJ: the gain the effects manager applied to the buffer just before
+/// the effects run, ramped from `previous` at the first frame to `current`
+/// at the last. For a deck's postfader effects it is the channel fader times
+/// the crossfader, so an effect can tell the music from the fader's level.
+struct GroupFeatureFaderGain {
+    float previous;
+    float current;
+};
+
 /// GroupFeatureState communicates metadata about EngineChannels to EffectProcessors.
 struct GroupFeatureState {
     GroupFeatureState() = default;
@@ -22,4 +31,7 @@ struct GroupFeatureState {
     std::optional<double> beat_fraction_buffer_end;
 
     std::optional<double> gain;
+
+    // Set by EngineEffectsManager for every chain it runs.
+    std::optional<GroupFeatureFaderGain> fader_gain;
 };

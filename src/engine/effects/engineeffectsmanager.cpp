@@ -171,6 +171,12 @@ void EngineEffectsManager::processInner(
         bool fadeout) {
     const QList<EngineEffectChain*>& chains = m_chainsByStage.value(stage);
 
+    // Bite DJ: effects that add their own sound (noise) or work on the
+    // music's level (a bit crusher) need the gain applied below, to follow
+    // the fader instead of fighting it.
+    GroupFeatureState features = groupFeatures;
+    features.fader_gain = GroupFeatureFaderGain{oldGain, newGain};
+
     if (pIn == pOut) {
         // Gain and effects are applied to the buffer in place,
         // modifying the original input buffer
@@ -183,7 +189,7 @@ void EngineEffectsManager::processInner(
                             pOut,
                             numSamples,
                             sampleRate,
-                            groupFeatures,
+                            features,
                             fadeout)) {
                 }
             }
@@ -221,7 +227,7 @@ void EngineEffectsManager::processInner(
                             pIntermediateOutput,
                             numSamples,
                             sampleRate,
-                            groupFeatures,
+                            features,
                             fadeout)) {
                     // Output of this chain becomes the input of the next chain.
                     pIntermediateInput = pIntermediateOutput;
