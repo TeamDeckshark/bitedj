@@ -292,7 +292,7 @@
                       <PushButton>
                         <ObjectName>BeatFX_SmartCfxPreset</ObjectName>
                         <Size>0me,32f</Size>
-                        <NumberStates>7</NumberStates>
+                        <NumberStates>6</NumberStates>
                         <State>
                           <Number>0</Number>
                           <Text>Phantom Echo</Text>
@@ -315,10 +315,6 @@
                         </State>
                         <State>
                           <Number>5</Number>
-                          <Text>Cyberpitch</Text>
-                        </State>
-                        <State>
-                          <Number>6</Number>
                           <Text>Twister</Text>
                         </State>
                         <Connection>

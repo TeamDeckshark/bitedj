@@ -46,6 +46,7 @@ class SmartCfx : public QObject {
     bool isEnabled() const;
     int presetIndex() const;
     int numPresets() const;
+    /// Null for a preset whose file did not load.
     EffectChainPresetPointer presetAt(int index) const;
 
     /// The chain for effects.xml for a deck: its own while Smart CFX is on.
@@ -56,6 +57,7 @@ class SmartCfx : public QObject {
     void deckAdded(const QString& deckGroup);
 
   private:
+    bool hasAnyPreset() const;
     void setEnabled(bool enabled);
     void setPreset(int index);
     void stepPreset(int direction);

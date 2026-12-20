@@ -2,12 +2,15 @@
 
 #include <QDomDocument>
 #include <QFile>
+#include <algorithm>
+#include <cmath>
 
 #include "control/controlobject.h"
 #include "control/controlpushbutton.h"
 #include "effects/chains/quickeffectchain.h"
 #include "effects/effectsmanager.h"
 #include "effects/presets/effectchainpreset.h"
+#include "effects/presets/effectxmlelements.h"
 #include "moc_smartcfx.cpp"
 
 const QString SmartCfx::kGroup = QStringLiteral("[SmartCFX]");
@@ -35,19 +38,53 @@ EffectChainPresetPointer readPreset(const QString& filePath) {
     pPreset->setReadOnly();
     return pPreset;
 }
+
+/// `pPreset` with its super knob and every effect's meta knob at `super`.
+/// Loading it puts the knob where the hardware knob is from the start; a
+/// preset loaded at its own centre and then moved would play the centre for
+/// any audio callback that lands in between.
+EffectChainPresetPointer atKnob(const EffectChainPresetPointer& pPreset, double super) {
+    QDomDocument doc;
+    QDomElement chain = pPreset->toXml(&doc);
+    const QString value = QString::number(super, 'g', 17);
+    const auto setText = [&doc, &value](QDomElement parent, const QString& tag) {
+        QDomElement element = parent.firstChildElement(tag);
+        if (element.isNull()) {
+            element = doc.createElement(tag);
+            parent.appendChild(element);
+        }
+        while (element.hasChildNodes()) {
+            element.removeChild(element.firstChild());
+        }
+        element.appendChild(doc.createTextNode(value));
+    };
+    setText(chain, EffectXml::kChainSuperParameter);
+    QDomElement effects = chain.firstChildElement(EffectXml::kEffectsRoot);
+    for (QDomElement effect = effects.firstChildElement(EffectXml::kEffect);
+            !effect.isNull();
+            effect = effect.nextSiblingElement(EffectXml::kEffect)) {
+        if (effect.hasChildNodes()) {
+            setText(effect, EffectXml::kEffectMetaParameter);
+        }
+    }
+    auto pAtKnob = EffectChainPresetPointer::create(chain);
+    pAtKnob->setName(pPreset->name());
+    return pAtKnob;
+}
 } // anonymous namespace
 
 // static
 const QStringList& SmartCfx::presetNames() {
     // rekordbox's Smart CFX less Reflect Echo, which needs a reverse echo
-    // Bite DJ does not have. The files are "<n> <name>.xml", n from 1.
+    // Bite DJ does not have, and Cyberpitch: Pitch Shift delays the deck even
+    // at no shift and costs CPU on every deck. The files are
+    // "<n> <name>.xml", n from 1.
     static const QStringList kNames = {
             QStringLiteral("Phantom Echo"),
             QStringLiteral("Mobius Echo"),
             QStringLiteral("Vaporize"),
             QStringLiteral("Noise Chopper"),
             QStringLiteral("Cyberjet"),
-            QStringLiteral("Cyberpitch"),
             QStringLiteral("Twister"),
     };
     return kNames;
@@ -61,12 +98,11 @@ SmartCfx::SmartCfx(UserSettingsPointer pConfig, EffectsManager* pEffectsManager)
     const QString directory = m_pConfig->getResourcePath() + kPresetDirectory;
     const QStringList& names = presetNames();
     for (int i = 0; i < names.size(); ++i) {
-        auto pPreset = readPreset(directory +
+        // A preset that fails to load keeps its place (null), so the rest
+        // still match their numbers and the skin's labels.
+        m_presets.append(readPreset(directory +
                 QString::number(i + 1) + QChar(' ') + names.at(i) +
-                QStringLiteral(".xml"));
-        if (pPreset) {
-            m_presets.append(pPreset);
-        }
+                QStringLiteral(".xml")));
     }
 
     m_pNumPresets = std::make_unique<ControlObject>(
@@ -127,6 +163,12 @@ int SmartCfx::numPresets() const {
     return static_cast<int>(m_presets.size());
 }
 
+bool SmartCfx::hasAnyPreset() const {
+    return std::any_of(m_presets.cbegin(), m_presets.cend(), [](const auto& pPreset) {
+        return static_cast<bool>(pPreset);
+    });
+}
+
 EffectChainPresetPointer SmartCfx::presetAt(int index) const {
     return m_presets.value(index);
 }
@@ -142,7 +184,7 @@ void SmartCfx::deckAdded(const QString& deckGroup) {
 }
 
 void SmartCfx::setEnabled(bool enabled) {
-    if (enabled && m_presets.isEmpty()) {
+    if (enabled && !hasAnyPreset()) {
         // Nothing to play: stay off rather than leave the knob silent.
         enabled = false;
     }
@@ -190,19 +232,22 @@ void SmartCfx::stepPreset(int direction) {
 
 void SmartCfx::apply(const QString& deckGroup) {
     auto pChain = m_pEffectsManager->getQuickEffectChain(deckGroup);
+    if (!pChain) {
+        return;
+    }
     auto pPreset = m_presets.value(m_preset);
-    if (!pChain || !pPreset) {
+    if (!pPreset) {
+        // This preset did not load: the deck keeps (or gets back) its own
+        // CFX rather than a silent knob.
+        restore(deckGroup);
         return;
     }
     if (!m_ownChains.contains(deckGroup)) {
         m_ownChains.insert(deckGroup,
                 EffectChainPresetPointer::create(pChain.data()));
     }
-    // Loading a preset moves the super knob to the preset's; keep it where
-    // the hardware knob is, so nothing jumps until the DJ turns it.
-    const double super = pChain->getSuperParameter();
-    pChain->loadChainPreset(pPreset);
-    pChain->setSuperParameter(super, true);
+    // Loaded where the hardware knob is, so nothing jumps until it turns.
+    pChain->loadChainPreset(atKnob(pPreset, pChain->getSuperParameter()));
 }
 
 void SmartCfx::restore(const QString& deckGroup) {
@@ -211,7 +256,5 @@ void SmartCfx::restore(const QString& deckGroup) {
     if (!pChain || !pOwnChain) {
         return;
     }
-    const double super = pChain->getSuperParameter();
-    pChain->loadChainPreset(pOwnChain);
-    pChain->setSuperParameter(super, true);
+    pChain->loadChainPreset(atKnob(pOwnChain, pChain->getSuperParameter()));
 }
