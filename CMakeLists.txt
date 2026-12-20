@@ -705,6 +705,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/library/tabledelegates/stardelegate.cpp
   src/library/tabledelegates/stareditor.cpp
   src/library/tabledelegates/tableitemdelegate.cpp
+  src/library/tabledelegates/waveformpreviewdelegate.cpp
   src/library/trackcollection.cpp
   src/library/trackcollectioniterator.cpp
   src/library/trackcollectionmanager.cpp
@@ -723,6 +724,8 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/library/traktor/traktorfeature.cpp
   src/library/treeitem.cpp
   src/library/treeitemmodel.cpp
+  src/library/waveformpreview.cpp
+  src/library/waveformpreviewcache.cpp
   src/mixer/auxiliary.cpp
   src/mixer/baseplayer.cpp
   src/mixer/basetrackplayer.cpp
@@ -1694,6 +1697,7 @@ if(BUILD_TESTING)
     src/test/trackupdate_test.cpp
     src/test/uuid_test.cpp
     src/test/waveformmarkset_test.cpp
+    src/test/waveformpreview_test.cpp
     src/test/wbatterytest.cpp
     src/test/wcontrollerlist_test.cpp
     src/test/wnumberpos_test.cpp

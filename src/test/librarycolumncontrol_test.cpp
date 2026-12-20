@@ -159,12 +159,13 @@ TEST_F(LibraryColumnControlTest, ManagedLayoutIsAppliedAndSelfHealing) {
             model.fieldIndex(ColumnCache::COLUMN_LIBRARYTABLE_ARTIST);
 
     // Managed layout per config: '#' (position), title, rating visible;
-    // preview managed-invisible; internal track_id hidden.
+    // preview (the track's waveform) visible by default; internal track_id
+    // hidden.
     EXPECT_TRUE(header->isSectionHidden(trackIdCol));
     EXPECT_FALSE(header->isSectionHidden(positionCol));
     EXPECT_FALSE(header->isSectionHidden(titleCol));
     EXPECT_FALSE(header->isSectionHidden(ratingCol));
-    EXPECT_TRUE(header->isSectionHidden(previewCol));
+    EXPECT_FALSE(header->isSectionHidden(previewCol));
 
     // The rating column must fit all five stars.
     EXPECT_GE(header->sectionSize(ratingCol), StarRating().sizeHint().width());
@@ -174,19 +175,20 @@ TEST_F(LibraryColumnControlTest, ManagedLayoutIsAppliedAndSelfHealing) {
     model.select();
     QApplication::processEvents();
     EXPECT_TRUE(header->isSectionHidden(trackIdCol));
-    EXPECT_TRUE(header->isSectionHidden(previewCol));
+    EXPECT_FALSE(header->isSectionHidden(previewCol));
     EXPECT_FALSE(header->isSectionHidden(positionCol));
 
     // Self-healing: if the hidden state ever diverges (unhidden internal
-    // track_id column = untitled numeric ids; unhidden preview column = grey
-    // skinless buttons), the next model reset must re-assert the managed
-    // layout, since the appliance offers no header menu to recover manually.
+    // track_id column = untitled numeric ids; a hidden preview column = no
+    // waveforms although the setting shows them), the next model reset must
+    // re-assert the managed layout, since the appliance offers no header menu
+    // to recover manually.
     header->setSectionHidden(trackIdCol, false);
-    header->setSectionHidden(previewCol, false);
+    header->setSectionHidden(previewCol, true);
     model.select();
     QApplication::processEvents();
     EXPECT_TRUE(header->isSectionHidden(trackIdCol));
-    EXPECT_TRUE(header->isSectionHidden(previewCol));
+    EXPECT_FALSE(header->isSectionHidden(previewCol));
     EXPECT_FALSE(header->isSectionHidden(positionCol));
     EXPECT_GE(header->sectionSize(ratingCol), StarRating().sizeHint().width());
 
@@ -208,7 +210,7 @@ TEST_F(LibraryColumnControlTest, ManagedLayoutIsAppliedAndSelfHealing) {
     EXPECT_EQ(artistVisualIndex, restoredHeader->visualIndex(titleCol));
     EXPECT_NE(37, restoredHeader->sectionSize(titleCol));
     EXPECT_TRUE(restoredHeader->isSectionHidden(trackIdCol));
-    EXPECT_TRUE(restoredHeader->isSectionHidden(previewCol));
+    EXPECT_FALSE(restoredHeader->isSectionHidden(previewCol));
 }
 
 // The settings page shows one control per column — [Library],column_size_<name>
@@ -239,6 +241,19 @@ TEST_F(LibraryColumnControlTest, SizeCoStartsFromTheStoredVisibilityAndWeight) {
     EXPECT_EQ(3.0, co("column_size_artist"));
     // Hidden reads as 0 whatever width it would have had.
     EXPECT_EQ(kHidden, co("column_size_genre"));
+}
+
+// The preview column (the track's waveform) is on by default at size 2, and
+// Settings -> Library -> Wave turns it off like any other curated column.
+TEST_F(LibraryColumnControlTest, PreviewColumnIsOnByDefaultAndCanBeTurnedOff) {
+    LibraryColumnControl columnControl(config());
+    EXPECT_EQ(1.0, co("column_visible_preview"));
+    EXPECT_EQ(2.0, co("column_size_preview"));
+
+    setCo("column_size_preview", kHidden);
+
+    EXPECT_EQ(kHidden, co("column_visible_preview"));
+    EXPECT_EQ(0, config()->getValue(ConfigKey("[Library]", "ColumnVisible_preview"), 1));
 }
 
 TEST_F(LibraryColumnControlTest, SizeCoDrivesVisibilityAndWeight) {
@@ -312,7 +327,8 @@ TEST_F(LibraryColumnControlTest, SizeCoSnapsBackWhenHidingTheLastColumn) {
                  "ColumnVisible_artist",
                  "ColumnVisible_bpm",
                  "ColumnVisible_key",
-                 "ColumnVisible_duration"}) {
+                 "ColumnVisible_duration",
+                 "ColumnVisible_preview"}) {
         setLibraryConfig(key, 0);
     }
     setLibraryConfig("ColumnVisible_genre", 1);
