@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QColor>
+#include <QImage>
 #include <QString>
 #include <cstdint>
 #include <memory>
@@ -51,6 +52,9 @@ class WaveformPreview {
     /// Draws the preview into `rect`, filling its width and rising from its
     /// bottom edge. Where the rect is narrower than the preview, each pixel
     /// shows the tallest of the columns it covers, so peaks are not lost.
+    /// The drawing is kept as an image and reused while the rect keeps its
+    /// size, so repainting a screen of rows copies images instead of drawing
+    /// every pixel column again. Paint from one thread only (the GUI's).
     void paint(QPainter* pPainter, const QRect& rect) const;
 
     int columnCount() const {
@@ -74,8 +78,13 @@ class WaveformPreview {
     void addBandColumn(int low, int mid, int high);
     /// Sets m_maxHeight from the columns. Returns false if all are flat.
     bool finish();
+    /// Draws the columns into `rect`, one pixel column at a time.
+    void draw(QPainter* pPainter, const QRect& rect) const;
 
     std::vector<Column> m_columns;
     // The tallest back layer: every column is scaled to it, as beat-link does.
     int m_maxHeight = 0;
+    // The last drawing, for paint(). An image rather than a pixmap, as the
+    // preview is built on a worker thread.
+    mutable QImage m_image;
 };

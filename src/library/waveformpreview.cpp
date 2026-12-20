@@ -186,6 +186,25 @@ bool WaveformPreview::finish() {
 }
 
 void WaveformPreview::paint(QPainter* pPainter, const QRect& rect) const {
+    if (columnCount() == 0 || rect.width() <= 0 || rect.height() <= 0 || m_maxHeight <= 0) {
+        return;
+    }
+    const QPaintDevice* pDevice = pPainter->device();
+    const qreal ratio = pDevice ? pDevice->devicePixelRatioF() : 1.0;
+    const QSize pixelSize = rect.size() * ratio;
+    if (m_image.size() != pixelSize || m_image.devicePixelRatio() != ratio) {
+        QImage image(pixelSize, QImage::Format_ARGB32_Premultiplied);
+        image.setDevicePixelRatio(ratio);
+        image.fill(Qt::transparent);
+        QPainter imagePainter(&image);
+        draw(&imagePainter, QRect(QPoint(0, 0), rect.size()));
+        imagePainter.end();
+        m_image = std::move(image);
+    }
+    pPainter->drawImage(rect.topLeft(), m_image);
+}
+
+void WaveformPreview::draw(QPainter* pPainter, const QRect& rect) const {
     const int count = columnCount();
     const int width = rect.width();
     const int height = rect.height();

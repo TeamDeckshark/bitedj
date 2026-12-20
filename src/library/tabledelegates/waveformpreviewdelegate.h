@@ -25,7 +25,8 @@ class WaveformPreviewDelegate : public TableItemDelegate {
             const QTableView* pTableView,
             const QModelIndex& index);
 
-    /// Repaints pTableView whenever a preview has been read in the background,
-    /// for as long as pContext lives.
+    /// Repaints pTableView shortly after a preview has been read in the
+    /// background, once for all that arrive within a few tens of
+    /// milliseconds, for as long as pContext lives.
     static void repaintOnPreviewLoaded(QObject* pContext, QTableView* pTableView);
 };

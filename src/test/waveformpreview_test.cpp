@@ -4,6 +4,8 @@
 
 #include <QByteArray>
 #include <QFile>
+#include <QImage>
+#include <QPainter>
 #include <QTemporaryDir>
 #include <QtEndian>
 
@@ -157,6 +159,37 @@ TEST_F(WaveformPreviewTest, TruncatedSection) {
 TEST_F(WaveformPreviewTest, SilentPreviewIsNone) {
     EXPECT_EQ(WaveformPreview::fromColorEntries(QByteArray(6 * kColorColumns, '\0')), nullptr);
     EXPECT_EQ(WaveformPreview::fromBlueEntries(QByteArray(kBlueColumns, '\0')), nullptr);
+}
+
+// The drawing kept between paints is the drawing: a repaint at the same size,
+// and one after the column was resized, look as a first paint at that size.
+TEST_F(WaveformPreviewTest, RepaintsMatchAFreshPaint) {
+    QByteArray entries;
+    for (int i = 0; i < kBlueColumns; ++i) {
+        entries.append(static_cast<char>(0xe0 | (1 + i % 31)));
+    }
+    const auto pPreview = WaveformPreview::fromBlueEntries(entries);
+    ASSERT_NE(pPreview, nullptr);
+
+    const auto render = [](const WaveformPreview& preview, const QRect& rect) {
+        QImage image(120, 40, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::darkGray);
+        QPainter painter(&image);
+        preview.paint(&painter, rect);
+        return image;
+    };
+    const QRect wide(5, 3, 100, 30);
+    const QRect narrow(7, 4, 40, 20);
+
+    const QImage first = render(*pPreview, wide);
+    QImage background(first.size(), first.format());
+    background.fill(Qt::darkGray);
+    EXPECT_NE(first, background);
+    EXPECT_EQ(render(*pPreview, wide), first);
+
+    const auto pFresh = WaveformPreview::fromBlueEntries(entries);
+    EXPECT_EQ(render(*pPreview, narrow), render(*pFresh, narrow));
+    EXPECT_EQ(render(*pPreview, wide), first);
 }
 
 } // namespace
