@@ -804,6 +804,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/skin/legacy/imginvert.cpp
   src/skin/characterpriority.cpp
   src/skin/highcontrast.cpp
+  src/skin/skintheme.cpp
   src/skin/waveformorientation.cpp
   src/skin/legacy/imgloader.cpp
   src/skin/legacy/launchimage.cpp
@@ -1053,6 +1054,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/widget/wstarrating.cpp
   src/widget/wrelatedsearch.cpp
   src/widget/wsamplerdrive.cpp
+  src/widget/wthemepicker.cpp
   src/widget/wusblist.cpp
   src/widget/wversionlabel.cpp
   src/widget/wstatuslight.cpp
@@ -1616,6 +1618,7 @@ if(BUILD_TESTING)
     src/test/globaltrackcache_test.cpp
     src/test/characterpriority_test.cpp
     src/test/highcontrast_test.cpp
+    src/test/skintheme_test.cpp
     src/test/waveformorientation_test.cpp
     src/test/hotcuecontrol_test.cpp
     src/test/imageutils_test.cpp
