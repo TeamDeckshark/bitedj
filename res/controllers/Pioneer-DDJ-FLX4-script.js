@@ -30,6 +30,11 @@
 //
 //      * RELOOP/EXIT starts a 4 beat loop when no loop has been made yet
 //
+//      * SMART CFX: as on rekordbox. Turns Smart CFX on or off for every
+//                   deck: the FILTER knobs play the Smart CFX preset (quiet
+//                   at the centre) instead of each deck's own CFX. SHIFT +
+//                   SMART CFX steps to the next preset. Lit while on.
+//
 //  Not implemented (after discussion and trial attempts):
 //      * Loop Section:
 //        * -4BEAT auto loop (hacky---prefer a clean way to set a 4 beat loop
@@ -43,12 +48,15 @@
 //        * Keyshift mode
 //
 //  Not implemented yet (but might be in the future):
-//      * Smart CFX
 //      * Smart fader
 
 var PioneerDDJFLX4 = {};
 
 PioneerDDJFLX4.lights = {
+    smartCfx: {
+        status: 0x96,
+        data1: 0x00,
+    },
     beatFx: {
         status: 0x94,
         data1: 0x47,
@@ -271,6 +279,13 @@ PioneerDDJFLX4.init = function() {
 
     for (i = 1; i <= 3; i++) {
         engine.makeConnection("[EffectRack1_EffectUnit1_Effect" + i +"]", "enabled", PioneerDDJFLX4.toggleFxLight);
+    }
+
+    // SMART CFX LED follows Smart CFX, on or off.
+    const smartCfxConnection = engine.makeConnection(
+        "[SmartCFX]", "enabled", PioneerDDJFLX4.smartCfxLight);
+    if (smartCfxConnection) {
+        smartCfxConnection.trigger();
     }
 
     // Bite DJ: jog mode is chosen in the in-skin General settings tab via the
@@ -598,6 +613,31 @@ PioneerDDJFLX4.beatFxOnOffShiftPressed = function(_channel, _control, value) {
 // group_[Master]_enable so the on-screen DECK ASSIGN buttons (bound to the
 // per-channel enables) reflect the selection.
 PioneerDDJFLX4.beatFxSwitchDeck = [false, false];
+
+//
+// Smart CFX
+//
+
+// Smart CFX is one switch for every deck ([SmartCFX], src/effects/smartcfx.h):
+// on, both FILTER knobs play the Smart CFX preset; off, each deck's own CFX
+// (Filter, Crush or Sweep, chosen on the screen) comes back. As on rekordbox,
+// SMART CFX turns it on and off and SHIFT + SMART CFX picks the next preset.
+
+PioneerDDJFLX4.smartCfxPressed = function(_channel, _control, value) {
+    if (value === 0) { return; }
+
+    script.toggleControl("[SmartCFX]", "enabled");
+};
+
+PioneerDDJFLX4.smartCfxShiftPressed = function(_channel, _control, value) {
+    if (value === 0) { return; }
+
+    script.triggerControl("[SmartCFX]", "next_preset");
+};
+
+PioneerDDJFLX4.smartCfxLight = function(value) {
+    PioneerDDJFLX4.toggleLight(PioneerDDJFLX4.lights.smartCfx, value > 0);
+};
 
 PioneerDDJFLX4.applyBeatFxChannel = function(group) {
     const deck1 = PioneerDDJFLX4.beatFxSwitchDeck[0],
@@ -1141,6 +1181,7 @@ PioneerDDJFLX4.shutdown = function() {
     // stop any flashing lights
     PioneerDDJFLX4.toggleLight(PioneerDDJFLX4.lights.beatFx, false);
     PioneerDDJFLX4.toggleLight(PioneerDDJFLX4.lights.shiftBeatFx, false);
+    PioneerDDJFLX4.toggleLight(PioneerDDJFLX4.lights.smartCfx, false);
 
     // stop the keepalive timer
     engine.stopTimer(PioneerDDJFLX4.keepAliveTimer);

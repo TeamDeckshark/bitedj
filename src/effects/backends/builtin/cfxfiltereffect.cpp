@@ -3,13 +3,15 @@
 #include <cmath>
 
 #include "effects/backends/effectmanifest.h"
+#include "effects/cfxmode.h"
 #include "engine/effects/engineeffectparameter.h"
 #include "engine/filters/enginefilterbiquad1.h"
 #include "util/math.h"
+#include "util/sample.h"
 
 namespace {
-constexpr double kBypassLowCorner = 22050.0;
-constexpr double kBypassHighCorner = 13.0;
+using CfxCurve::kBypassHighCorner;
+using CfxCurve::kBypassLowCorner;
 constexpr double kDefaultQ = 2.0;
 constexpr double kLowPassMinimum = 100.0;
 constexpr double kLowPassMaximum = 12000.0;
@@ -37,6 +39,50 @@ double highPassCutoff(double position) {
     return kBypassHighCorner +
             (kHighPassMaximum - kBypassHighCorner) * shapedPosition;
 }
+
+// Below this fader gain a frame says nothing about the music: Crush holds
+// its last frame (which the fader then silences) instead of dividing by it.
+constexpr CSAMPLE_GAIN kCrushMinFaderGain = 1.0f / 4096.0f;
+
+// Bit-crushes and downsamples interleaved stereo. `amount` > 0.
+//
+// The QuickEffect runs after the fader, so the input is the music times the
+// fader's gain. Crush quantizes the music as it was before the fader and
+// applies the gain to what it keeps, so the steps are the same at any fader
+// level and a fade-out fades instead of cutting off. Nothing is clamped:
+// float samples above full scale keep their steps, and limiting the mix is
+// the main output's job, as with any loud track.
+void crush(CFXFilterGroupState* pState,
+        const CSAMPLE* pIn,
+        CSAMPLE* pOut,
+        const mixxx::EngineParameters& engineParameters,
+        const GroupFeatureState& groupFeatures,
+        double amount) {
+    const double rate = CfxCurve::crushRate(amount);
+    // Steps either side of zero; float samples carry the sign themselves.
+    const auto scale = static_cast<CSAMPLE>(
+            std::pow(2.0, CfxCurve::crushBitDepth(amount) - 1.0));
+    const GroupFeatureFaderGain faderGain =
+            groupFeatures.fader_gain.value_or(GroupFeatureFaderGain{1.0f, 1.0f});
+    const SINT frames = engineParameters.framesPerBuffer();
+    const CSAMPLE_GAIN gainStep = frames > 1
+            ? (faderGain.current - faderGain.previous) / static_cast<CSAMPLE_GAIN>(frames - 1)
+            : 0.0f;
+    for (SINT frame = 0; frame < frames; ++frame) {
+        const SINT i = frame * engineParameters.channelCount();
+        const CSAMPLE_GAIN gain = faderGain.previous + gainStep * frame;
+        pState->m_crushAccumulator += rate;
+        if (pState->m_crushAccumulator >= 1.0) {
+            pState->m_crushAccumulator -= 1.0;
+            if (gain >= kCrushMinFaderGain) {
+                pState->m_crushHoldL = std::round(pIn[i] / gain * scale) / scale;
+                pState->m_crushHoldR = std::round(pIn[i + 1] / gain * scale) / scale;
+            }
+        }
+        pOut[i] = pState->m_crushHoldL * gain;
+        pOut[i + 1] = pState->m_crushHoldR * gain;
+    }
+}
 } // namespace
 
 QString CFXFilterEffect::getId() {
@@ -52,7 +98,8 @@ EffectManifestPointer CFXFilterEffect::getManifest() {
     pManifest->setVersion("1.0");
     pManifest->setDescription(
             QObject::tr("A resonant high-pass/low-pass filter modeled from rekordbox "
-                        "CFX measurements."));
+                        "CFX measurements. Its mode turns it into a "
+                        "bit crusher or a band-pass sweep."));
     pManifest->setEffectRampsFromDry(true);
     pManifest->setMetaknobDefault(0.5);
 
@@ -87,6 +134,21 @@ EffectManifestPointer CFXFilterEffect::getManifest() {
     hpf->setNeutralPointOnScale(0.0);
     hpf->setRange(0.0, 0.0, 1.0);
 
+    // A button parameter, so each deck's QuickEffect has its own:
+    // button_parameter1 on [QuickEffectRack1_[ChannelN]_Effect1].
+    EffectManifestParameterPointer mode = pManifest->addParameter();
+    mode->setId("mode");
+    mode->setName(QObject::tr("CFX Mode"));
+    mode->setShortName(QObject::tr("Mode"));
+    mode->setDescription(QObject::tr(
+            "What the knob does: filter, filter with a bit crusher, or a "
+            "band-pass sweep."));
+    mode->setValueScaler(EffectManifestParameter::ValueScaler::Toggle);
+    mode->setRange(0, CfxCurve::kModeDefault, CfxCurve::kModeCount - 1);
+    mode->appendStep(qMakePair(QObject::tr("Filter"), static_cast<int>(CfxMode::Filter)));
+    mode->appendStep(qMakePair(QObject::tr("Crush"), static_cast<int>(CfxMode::Crush)));
+    mode->appendStep(qMakePair(QObject::tr("Sweep"), static_cast<int>(CfxMode::Sweep)));
+
     return pManifest;
 }
 
@@ -94,13 +156,17 @@ CFXFilterGroupState::CFXFilterGroupState(
         const mixxx::EngineParameters& engineParameters)
         : EffectState(engineParameters),
           m_buffer(engineParameters.samplesPerBuffer()),
+          m_crushBuffer(engineParameters.samplesPerBuffer()),
           m_pLowFilter(new EngineFilterBiquad1Low(
                   engineParameters.sampleRate(), kBypassLowCorner, kDefaultQ, true)),
           m_pHighFilter(new EngineFilterBiquad1High(
                   engineParameters.sampleRate(), kBypassHighCorner, kDefaultQ, true)),
           m_loFreq(kBypassLowCorner),
           m_q(kDefaultQ),
-          m_hiFreq(kBypassHighCorner) {
+          m_hiFreq(kBypassHighCorner),
+          m_crushHoldL(0),
+          m_crushHoldR(0),
+          m_crushAccumulator(1.0) {
 }
 
 CFXFilterGroupState::~CFXFilterGroupState() noexcept {
@@ -113,6 +179,7 @@ void CFXFilterEffect::loadEngineEffectParameters(
     m_pLPF = parameters.value("lpf");
     m_pQ = parameters.value("q");
     m_pHPF = parameters.value("hpf");
+    m_pMode = parameters.value("mode");
 }
 
 void CFXFilterEffect::processChannel(
@@ -122,15 +189,45 @@ void CFXFilterEffect::processChannel(
         const mixxx::EngineParameters& engineParameters,
         const EffectEnableState enableState,
         const GroupFeatureState& groupFeatures) {
-    Q_UNUSED(groupFeatures);
-
     const double lpfPosition =
             enableState == EffectEnableState::Disabling ? 1.0 : m_pLPF->value();
     const double hpfPosition =
             enableState == EffectEnableState::Disabling ? 0.0 : m_pHPF->value();
     const double q = m_pQ->value();
-    const double lpf = lowPassCutoff(lpfPosition);
-    const double hpf = highPassCutoff(hpfPosition);
+    const CfxMode mode = CfxCurve::modeFromParameterValue(m_pMode->value());
+
+    // lpf runs from 1 at the detent to 0 at the left stop, hpf from 0 at the
+    // detent to 1 at the right stop: how far the knob is turned each way.
+    double lpf;
+    double hpf;
+    if (mode == CfxMode::Sweep) {
+        const CfxCurve::Band band = CfxCurve::sweepBand(1.0 - lpfPosition, hpfPosition);
+        lpf = band.lowPassHz;
+        hpf = band.highPassHz;
+    } else {
+        lpf = lowPassCutoff(lpfPosition);
+        hpf = highPassCutoff(hpfPosition);
+    }
+
+    // Crush goes ahead of the filters, so it works on the full-level signal
+    // (after them, a filter at its stop leaves too little for 4 bits to
+    // keep) and the filters shape the harmonics it adds. It writes its own
+    // buffer: the filters' bypass crossfade blends their output with their
+    // input, so the two must not be the same buffer.
+    const double crushAmount = mode == CfxMode::Crush
+            ? CfxCurve::crushAmount(math_max(1.0 - lpfPosition, hpfPosition))
+            : 0.0;
+    if (crushAmount > 0.0) {
+        crush(pState,
+                pInput,
+                pState->m_crushBuffer.data(),
+                engineParameters,
+                groupFeatures,
+                crushAmount);
+        pInput = pState->m_crushBuffer.data();
+    } else {
+        pState->m_crushAccumulator = 1.0;
+    }
 
     if (pState->m_loFreq != lpf || pState->m_q != q) {
         pState->m_pLowFilter->setFrequencyCorners(engineParameters.sampleRate(),
@@ -143,8 +240,8 @@ void CFXFilterEffect::processChannel(
                 q);
     }
 
-    const bool lpfEnabled = lpfPosition < kLowPassBypassPosition;
-    const bool hpfEnabled = hpfPosition > 0.0;
+    const bool lpfEnabled = lpf < kBypassLowCorner;
+    const bool hpfEnabled = hpf > kBypassHighCorner;
     const CSAMPLE* pLpfInput = pState->m_buffer.data();
     CSAMPLE* pHpfOutput = pState->m_buffer.data();
     if (!lpfEnabled && pState->m_loFreq >= kBypassLowCorner) {

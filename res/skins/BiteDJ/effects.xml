@@ -5,8 +5,9 @@
 
   FX  — single-column BeatFX for [EffectRack1_EffectUnit1_Effect1]. The
         header pins the effect picker, deck routing, mix meter, and
-        Active toggle; below it a drag-scrollable list exposes every
-        loaded parameter: Beats-typed bucket pickers first
+        Active toggle, under a CFX row with each deck's filter-knob mode
+        (templates/cfx_deck_button.xml); below it a drag-scrollable
+        list exposes every loaded parameter: Beats-typed bucket pickers first
         (templates/effect_param_row.xml), then button parameters such as
         Quantize and Triplets (effect_button_param_row.xml), then the
         remaining knobs (effect_knob_param_row.xml).
@@ -144,14 +145,209 @@
                 <Size>0me,min</Size>
                 <Children>
 
-                  <EffectSelector>
-                    <ObjectName>EffectSelector</ObjectName>
-                    <EffectRack>1</EffectRack>
-                    <EffectUnit>1</EffectUnit>
-                    <Effect>1</Effect>
-                    <Elide>right</Elide>
-                    <Size>0me,32f</Size>
-                  </EffectSelector>
+                  <!-- Gap under the FX / KEY / GRID tabs: the tab bar's own
+                       margin does not separate it from a bordered button. -->
+                  <WidgetGroup>
+                    <Size>0me,8f</Size>
+                  </WidgetGroup>
+
+                  <!-- While Smart CFX is on, the decks' own CFX is set
+                       aside and the knob plays the preset: the deck buttons
+                       give way to a line saying so, rather than showing what
+                       the preset's first effect happens to have on its
+                       button. -->
+                  <WidgetGroup>
+                    <Layout>vertical</Layout>
+                    <SizePolicy>me,min</SizePolicy>
+                    <Children>
+                      <!-- One CFX button per deck: what that deck's FILTER knob
+                           does, Filter, Crush or Sweep, each tap stepping to the
+                           next (templates/cfx_deck_button.xml). Two rows on the
+                           same controls: with two decks, the CFX label and full
+                           names; with four, no label and short names, so four
+                           buttons fit the 224px panel. -->
+                      <WidgetGroup>
+                        <ObjectName>BeatFX_CfxRow</ObjectName>
+                        <Layout>horizontal</Layout>
+                        <Size>0me,36f</Size>
+                        <Children>
+                          <Label>
+                            <ObjectName>BeatFX_CfxLabel</ObjectName>
+                            <Text>CFX</Text>
+                            <Size>36f,me</Size>
+                          </Label>
+                          <Template src="skin:templates/cfx_deck_button.xml">
+                            <SetVariable name="deck">1</SetVariable>
+                            <SetVariable name="ObjectName">BeatFX_CfxMode</SetVariable>
+                            <SetVariable name="filter">1 Filter</SetVariable>
+                            <SetVariable name="crush">1 Crush</SetVariable>
+                            <SetVariable name="sweep">1 Sweep</SetVariable>
+                          </Template>
+                          <Template src="skin:templates/cfx_deck_button.xml">
+                            <SetVariable name="deck">2</SetVariable>
+                            <SetVariable name="ObjectName">BeatFX_CfxMode</SetVariable>
+                            <SetVariable name="filter">2 Filter</SetVariable>
+                            <SetVariable name="crush">2 Crush</SetVariable>
+                            <SetVariable name="sweep">2 Sweep</SetVariable>
+                          </Template>
+                        </Children>
+                        <Connection>
+                          <ConfigKey>[BiteDJ],four_decks</ConfigKey>
+                          <BindProperty>visible</BindProperty>
+                          <Transform><Not/></Transform>
+                        </Connection>
+                      </WidgetGroup>
+                      <WidgetGroup>
+                        <ObjectName>BeatFX_CfxRow</ObjectName>
+                        <Layout>horizontal</Layout>
+                        <Size>0me,36f</Size>
+                        <Children>
+                          <Template src="skin:templates/cfx_deck_button.xml">
+                            <SetVariable name="deck">1</SetVariable>
+                            <SetVariable name="ObjectName">BeatFX_CfxModeCompact</SetVariable>
+                            <SetVariable name="filter">1 FLT</SetVariable>
+                            <SetVariable name="crush">1 CRSH</SetVariable>
+                            <SetVariable name="sweep">1 SWP</SetVariable>
+                          </Template>
+                          <Template src="skin:templates/cfx_deck_button.xml">
+                            <SetVariable name="deck">2</SetVariable>
+                            <SetVariable name="ObjectName">BeatFX_CfxModeCompact</SetVariable>
+                            <SetVariable name="filter">2 FLT</SetVariable>
+                            <SetVariable name="crush">2 CRSH</SetVariable>
+                            <SetVariable name="sweep">2 SWP</SetVariable>
+                          </Template>
+                          <Template src="skin:templates/cfx_deck_button.xml">
+                            <SetVariable name="deck">3</SetVariable>
+                            <SetVariable name="ObjectName">BeatFX_CfxModeCompact</SetVariable>
+                            <SetVariable name="filter">3 FLT</SetVariable>
+                            <SetVariable name="crush">3 CRSH</SetVariable>
+                            <SetVariable name="sweep">3 SWP</SetVariable>
+                          </Template>
+                          <Template src="skin:templates/cfx_deck_button.xml">
+                            <SetVariable name="deck">4</SetVariable>
+                            <SetVariable name="ObjectName">BeatFX_CfxModeCompact</SetVariable>
+                            <SetVariable name="filter">4 FLT</SetVariable>
+                            <SetVariable name="crush">4 CRSH</SetVariable>
+                            <SetVariable name="sweep">4 SWP</SetVariable>
+                          </Template>
+                        </Children>
+                        <Connection>
+                          <ConfigKey>[BiteDJ],four_decks</ConfigKey>
+                          <BindProperty>visible</BindProperty>
+                        </Connection>
+                      </WidgetGroup>
+                    </Children>
+                    <Connection>
+                      <ConfigKey>[SmartCFX],enabled</ConfigKey>
+                      <BindProperty>visible</BindProperty>
+                      <Transform><Not/></Transform>
+                    </Connection>
+                  </WidgetGroup>
+                  <WidgetGroup>
+                    <ObjectName>BeatFX_CfxRow</ObjectName>
+                    <Layout>horizontal</Layout>
+                    <Size>0me,36f</Size>
+                    <Children>
+                      <Label>
+                        <ObjectName>BeatFX_CfxLabel</ObjectName>
+                        <Text>CFX</Text>
+                        <Size>36f,me</Size>
+                      </Label>
+                      <Label>
+                        <ObjectName>BeatFX_CfxSmartNote</ObjectName>
+                        <Text>Smart CFX on all decks</Text>
+                      </Label>
+                    </Children>
+                    <Connection>
+                      <ConfigKey>[SmartCFX],enabled</ConfigKey>
+                      <BindProperty>visible</BindProperty>
+                    </Connection>
+                  </WidgetGroup>
+
+                  <!-- Smart CFX, as on rekordbox: SMART switches every deck's
+                       CFX knob to the preset beside it; tapping the name
+                       steps the preset. The names follow SmartCfx::presetNames(). -->
+                  <WidgetGroup>
+                    <ObjectName>BeatFX_CfxRow</ObjectName>
+                    <Layout>horizontal</Layout>
+                    <Size>0me,36f</Size>
+                    <Children>
+                      <PushButton>
+                        <ObjectName>BeatFX_SmartCfx</ObjectName>
+                        <Size>72f,32f</Size>
+                        <NumberStates>2</NumberStates>
+                        <State>
+                          <Number>0</Number>
+                          <Text>Smart</Text>
+                        </State>
+                        <State>
+                          <Number>1</Number>
+                          <Text>Smart</Text>
+                        </State>
+                        <Connection>
+                          <ConfigKey>[SmartCFX],enabled</ConfigKey>
+                          <EmitOnDownPress>true</EmitOnDownPress>
+                        </Connection>
+                      </PushButton>
+                      <PushButton>
+                        <ObjectName>BeatFX_SmartCfxPreset</ObjectName>
+                        <Size>0me,32f</Size>
+                        <NumberStates>6</NumberStates>
+                        <State>
+                          <Number>0</Number>
+                          <Text>Phantom Echo</Text>
+                        </State>
+                        <State>
+                          <Number>1</Number>
+                          <Text>Mobius Echo</Text>
+                        </State>
+                        <State>
+                          <Number>2</Number>
+                          <Text>Vaporize</Text>
+                        </State>
+                        <State>
+                          <Number>3</Number>
+                          <Text>Noise Chopper</Text>
+                        </State>
+                        <State>
+                          <Number>4</Number>
+                          <Text>Cyberjet</Text>
+                        </State>
+                        <State>
+                          <Number>5</Number>
+                          <Text>Twister</Text>
+                        </State>
+                        <Connection>
+                          <ConfigKey>[SmartCFX],preset</ConfigKey>
+                          <EmitOnDownPress>true</EmitOnDownPress>
+                        </Connection>
+                      </PushButton>
+                    </Children>
+                  </WidgetGroup>
+
+                  <!-- The Beat FX picker, labelled FX in the same column as
+                       CFX above it, so the two rows read as the controller's
+                       two kinds of effect. -->
+                  <WidgetGroup>
+                    <ObjectName>BeatFX_FxRow</ObjectName>
+                    <Layout>horizontal</Layout>
+                    <Size>0me,36f</Size>
+                    <Children>
+                      <Label>
+                        <ObjectName>BeatFX_FxLabel</ObjectName>
+                        <Text>FX</Text>
+                        <Size>36f,me</Size>
+                      </Label>
+                      <EffectSelector>
+                        <ObjectName>EffectSelector</ObjectName>
+                        <EffectRack>1</EffectRack>
+                        <EffectUnit>1</EffectUnit>
+                        <Effect>1</Effect>
+                        <Elide>right</Elide>
+                        <Size>0me,32f</Size>
+                      </EffectSelector>
+                    </Children>
+                  </WidgetGroup>
 
                   <WidgetGroup>
                     <ObjectName>BeatFX_DeckRouting</ObjectName>
@@ -296,7 +492,6 @@
                       </VuMeter>
                     </Children>
                   </WidgetGroup>
-
                 </Children>
               </WidgetGroup>
 

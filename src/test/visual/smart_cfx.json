@@ -1,0 +1,27 @@
+{
+  "description": "The FX page's CFX rows. First waits out the start-up switch to Settings -> Devices (no controller or sound card here): ControllerSettings makes it once, from a 1.5 s watchdog, with no control to wait for, and it would otherwise land in a later grab. Then for the 'No audio output' notice to clear. Two decks: deck 1 on Crush and deck 2 on Sweep, both filled. Smart CFX on: the deck buttons give way to 'Smart CFX on all decks', SMART is filled and the preset reads Vaporize. Off again: the decks' own modes are back. Four decks: no CFX label, short names.",
+  "size": [800, 480],
+  "steps": [
+    {"wait": 3000},
+    {"waitFor": "[Notifications],visible", "value": 0},
+    {"set": "[Tab],overview", "value": 1},
+    {"set": "[FxPanel],fx", "value": 1},
+    {"set": "[QuickEffectRack1_[Channel1]_Effect1],button_parameter1", "value": 1},
+    {"set": "[QuickEffectRack1_[Channel2]_Effect1],button_parameter1", "value": 2},
+    {"wait": 500},
+    {"snapshot": "smart_cfx_deck_modes"},
+    {"set": "[SmartCFX],preset", "value": 2},
+    {"set": "[SmartCFX],enabled", "value": 1},
+    {"waitFor": "[SmartCFX],enabled", "value": 1},
+    {"wait": 500},
+    {"snapshot": "smart_cfx_on"},
+    {"set": "[SmartCFX],enabled", "value": 0},
+    {"waitFor": "[QuickEffectRack1_[Channel1]_Effect1],button_parameter1", "value": 1},
+    {"waitFor": "[QuickEffectRack1_[Channel2]_Effect1],button_parameter1", "value": 2},
+    {"wait": 500},
+    {"snapshot": "smart_cfx_off_again"},
+    {"set": "[BiteDJ],four_decks", "value": 1},
+    {"wait": 500},
+    {"snapshot": "smart_cfx_four_decks"}
+  ]
+}

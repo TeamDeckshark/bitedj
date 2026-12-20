@@ -1007,6 +1007,27 @@
                 </options>
             </control>
 
+            <control>
+                <description>SMART CFX - press - Smart CFX on/off: every FILTER knob plays the Smart CFX preset</description>
+                <group>[Master]</group>
+                <key>PioneerDDJFLX4.smartCfxPressed</key>
+                <status>0x96</status>
+                <midino>0x00</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+            <control>
+                <description>SMART CFX +SHIFT - press - Next Smart CFX preset</description>
+                <group>[Master]</group>
+                <key>PioneerDDJFLX4.smartCfxShiftPressed</key>
+                <status>0x96</status>
+                <midino>0x08</midino>
+                <options>
+                    <Script-Binding/>
+                </options>
+            </control>
+
             <!-- BEAT FX SECTION START -->
 
             <control>
