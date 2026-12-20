@@ -658,7 +658,7 @@ WPushButton[value="1"]:hover {
 #BeatFX_CfxMode,
 #BeatFX_CfxModeCompact {
   background-color: transparent;
-  border: 2px solid #855ea7;
+  border: 2px solid @accent;
   border-radius: 4px;
   color: #a7a9ac;
   font-size: 13px;
@@ -670,13 +670,13 @@ WPushButton[value="1"]:hover {
 #BeatFX_CfxMode[displayValue="2"],
 #BeatFX_CfxModeCompact[displayValue="1"],
 #BeatFX_CfxModeCompact[displayValue="2"] {
-  background-color: #855ea7;
+  background-color: @accent;
   color: #e7e8e9;
 }
 
 #BeatFX_CfxMode[pressed="true"],
 #BeatFX_CfxModeCompact[pressed="true"] {
-  background-color: #5d3b7a;
+  background-color: @accent_pressed;
   color: #e7e8e9;
 }
 
@@ -694,7 +694,7 @@ WPushButton[value="1"]:hover {
 #BeatFX_SmartCfx,
 #BeatFX_SmartCfxPreset {
   background-color: transparent;
-  border: 2px solid #855ea7;
+  border: 2px solid @accent;
   border-radius: 4px;
   color: #a7a9ac;
   font-size: 13px;
@@ -703,13 +703,13 @@ WPushButton[value="1"]:hover {
 }
 
 #BeatFX_SmartCfx[displayValue="1"] {
-  background-color: #855ea7;
+  background-color: @accent;
   color: #e7e8e9;
 }
 
 #BeatFX_SmartCfx[pressed="true"],
 #BeatFX_SmartCfxPreset[pressed="true"] {
-  background-color: #5d3b7a;
+  background-color: @accent_pressed;
   color: #e7e8e9;
 }
 
