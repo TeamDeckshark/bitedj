@@ -40,28 +40,47 @@ double highPassCutoff(double position) {
             (kHighPassMaximum - kBypassHighCorner) * shapedPosition;
 }
 
+// Below this fader gain a frame says nothing about the music: Crush holds
+// its last frame (which the fader then silences) instead of dividing by it.
+constexpr CSAMPLE_GAIN kCrushMinFaderGain = 1.0f / 4096.0f;
+
 // Bit-crushes and downsamples interleaved stereo. `amount` > 0.
+//
+// The QuickEffect runs after the fader, so the input is the music times the
+// fader's gain. Crush quantizes the music as it was before the fader and
+// applies the gain to what it keeps, so the steps are the same at any fader
+// level and a fade-out fades instead of cutting off. Nothing is clamped:
+// float samples above full scale keep their steps, and limiting the mix is
+// the main output's job, as with any loud track.
 void crush(CFXFilterGroupState* pState,
         const CSAMPLE* pIn,
         CSAMPLE* pOut,
         const mixxx::EngineParameters& engineParameters,
+        const GroupFeatureState& groupFeatures,
         double amount) {
     const double rate = CfxCurve::crushRate(amount);
     // Steps either side of zero; float samples carry the sign themselves.
     const auto scale = static_cast<CSAMPLE>(
             std::pow(2.0, CfxCurve::crushBitDepth(amount) - 1.0));
-    for (SINT i = 0; i < engineParameters.samplesPerBuffer();
-            i += engineParameters.channelCount()) {
+    const GroupFeatureFaderGain faderGain =
+            groupFeatures.fader_gain.value_or(GroupFeatureFaderGain{1.0f, 1.0f});
+    const SINT frames = engineParameters.framesPerBuffer();
+    const CSAMPLE_GAIN gainStep = frames > 1
+            ? (faderGain.current - faderGain.previous) / static_cast<CSAMPLE_GAIN>(frames - 1)
+            : 0.0f;
+    for (SINT frame = 0; frame < frames; ++frame) {
+        const SINT i = frame * engineParameters.channelCount();
+        const CSAMPLE_GAIN gain = faderGain.previous + gainStep * frame;
         pState->m_crushAccumulator += rate;
         if (pState->m_crushAccumulator >= 1.0) {
             pState->m_crushAccumulator -= 1.0;
-            pState->m_crushHoldL =
-                    std::round(SampleUtil::clampSample(pIn[i]) * scale) / scale;
-            pState->m_crushHoldR =
-                    std::round(SampleUtil::clampSample(pIn[i + 1]) * scale) / scale;
+            if (gain >= kCrushMinFaderGain) {
+                pState->m_crushHoldL = std::round(pIn[i] / gain * scale) / scale;
+                pState->m_crushHoldR = std::round(pIn[i + 1] / gain * scale) / scale;
+            }
         }
-        pOut[i] = pState->m_crushHoldL;
-        pOut[i + 1] = pState->m_crushHoldR;
+        pOut[i] = pState->m_crushHoldL * gain;
+        pOut[i + 1] = pState->m_crushHoldR * gain;
     }
 }
 } // namespace
@@ -137,6 +156,7 @@ CFXFilterGroupState::CFXFilterGroupState(
         const mixxx::EngineParameters& engineParameters)
         : EffectState(engineParameters),
           m_buffer(engineParameters.samplesPerBuffer()),
+          m_crushBuffer(engineParameters.samplesPerBuffer()),
           m_pLowFilter(new EngineFilterBiquad1Low(
                   engineParameters.sampleRate(), kBypassLowCorner, kDefaultQ, true)),
           m_pHighFilter(new EngineFilterBiquad1High(
@@ -169,8 +189,6 @@ void CFXFilterEffect::processChannel(
         const mixxx::EngineParameters& engineParameters,
         const EffectEnableState enableState,
         const GroupFeatureState& groupFeatures) {
-    Q_UNUSED(groupFeatures);
-
     const double lpfPosition =
             enableState == EffectEnableState::Disabling ? 1.0 : m_pLPF->value();
     const double hpfPosition =
@@ -193,14 +211,20 @@ void CFXFilterEffect::processChannel(
 
     // Crush goes ahead of the filters, so it works on the full-level signal
     // (after them, a filter at its stop leaves too little for 4 bits to
-    // keep) and the filters shape the harmonics it adds. The filters then run
-    // in place on its output.
+    // keep) and the filters shape the harmonics it adds. It writes its own
+    // buffer: the filters' bypass crossfade blends their output with their
+    // input, so the two must not be the same buffer.
     const double crushAmount = mode == CfxMode::Crush
             ? CfxCurve::crushAmount(math_max(1.0 - lpfPosition, hpfPosition))
             : 0.0;
     if (crushAmount > 0.0) {
-        crush(pState, pInput, pOutput, engineParameters, crushAmount);
-        pInput = pOutput;
+        crush(pState,
+                pInput,
+                pState->m_crushBuffer.data(),
+                engineParameters,
+                groupFeatures,
+                crushAmount);
+        pInput = pState->m_crushBuffer.data();
     } else {
         pState->m_crushAccumulator = 1.0;
     }

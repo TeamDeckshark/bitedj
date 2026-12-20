@@ -13,6 +13,9 @@ struct CFXFilterGroupState : public EffectState {
     ~CFXFilterGroupState() noexcept override;
 
     mixxx::SampleBuffer m_buffer;
+    // Crush's output, so the filters after it read and write separate
+    // buffers: their bypass crossfade needs its input intact.
+    mixxx::SampleBuffer m_crushBuffer;
     EngineFilterBiquad1Low* m_pLowFilter;
     EngineFilterBiquad1High* m_pHighFilter;
 
@@ -20,8 +23,9 @@ struct CFXFilterGroupState : public EffectState {
     double m_q;
     double m_hiFreq;
 
-    // Crush's sample-and-hold: the last kept frame and how far the next one
-    // is. The accumulator starts full, so engaging Crush samples at once.
+    // Crush's sample-and-hold: the last kept frame, as it was before the
+    // fader, and how far the next one is. The accumulator starts full, so
+    // engaging Crush samples at once.
     CSAMPLE m_crushHoldL;
     CSAMPLE m_crushHoldR;
     double m_crushAccumulator;

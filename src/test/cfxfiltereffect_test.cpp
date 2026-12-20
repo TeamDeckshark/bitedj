@@ -4,6 +4,7 @@
 
 #include <QMap>
 #include <cmath>
+#include <functional>
 #include <vector>
 
 #include "effects/backends/effectmanifest.h"
@@ -43,17 +44,40 @@ class CfxFilterEffectTest : public MixxxTest {
 
     // Runs `buffers` buffers of a stereo sine at `hz` through a fresh deck
     // state and returns the last one, by then past the filters' settling.
-    std::vector<CSAMPLE> render(CfxMode mode, double knob, double hz, int buffers = 12) {
+    // The sine has `amplitude` before the fader; the effect gets it times
+    // `faderGain`, as a deck's QuickEffect does.
+    std::vector<CSAMPLE> render(CfxMode mode,
+            double knob,
+            double hz,
+            int buffers = 12,
+            double amplitude = 0.5,
+            float faderGain = 1.0f) {
+        return renderSweep(mode, [knob](int) { return knob; }, hz, buffers, amplitude, faderGain);
+    }
+
+    // As render(), with the knob at knobAt(buffer) for each buffer. With
+    // perBuffer, called with each buffer's input and output.
+    template<typename KnobAt>
+    std::vector<CSAMPLE> renderSweep(CfxMode mode,
+            KnobAt knobAt,
+            double hz,
+            int buffers,
+            double amplitude = 0.5,
+            float faderGain = 1.0f,
+            const std::function<void(int, const std::vector<CSAMPLE>&,
+                    const std::vector<CSAMPLE>&)>& perBuffer = nullptr) {
         m_parameters.value("mode")->setValue(static_cast<double>(mode));
-        setKnob(knob);
         CFXFilterGroupState state(m_engineParameters);
+        GroupFeatureState features;
+        features.fader_gain = GroupFeatureFaderGain{faderGain, faderGain};
         const SINT samples = m_engineParameters.samplesPerBuffer();
         std::vector<CSAMPLE> input(samples);
         std::vector<CSAMPLE> output(samples);
         SINT frame = 0;
         for (int buffer = 0; buffer < buffers; ++buffer) {
+            setKnob(knobAt(buffer));
             for (SINT i = 0; i < samples; i += 2, ++frame) {
-                const auto sample = static_cast<CSAMPLE>(0.5 *
+                const auto sample = static_cast<CSAMPLE>(amplitude * faderGain *
                         std::sin(2.0 * M_PI * hz * frame / kSampleRate.value()));
                 input[i] = sample;
                 input[i + 1] = sample;
@@ -63,7 +87,10 @@ class CfxFilterEffectTest : public MixxxTest {
                     output.data(),
                     m_engineParameters,
                     EffectEnableState::Enabled,
-                    GroupFeatureState());
+                    features);
+            if (perBuffer) {
+                perBuffer(buffer, input, output);
+            }
         }
         m_lastInput = input;
         return output;
@@ -171,6 +198,65 @@ TEST_F(CfxFilterEffectTest, SweepCutsAboveItsBand) {
     const double swept = rms(render(CfxMode::Sweep, 1.0, 19000.0));
     EXPECT_GT(filtered, 0.25);
     EXPECT_LT(swept, 0.3 * filtered);
+}
+
+// Back to the detent from the left with Crush on: the low-pass bypasses (at
+// about 8% travel) while Crush is still working (down to about 1.6%), and
+// its bypass crossfade must not fade the deck out. Every buffer ends at the
+// level it should, as the knob comes in buffer by buffer.
+TEST_F(CfxFilterEffectTest, CrushNeverDropsOutOnTheWayBackToTheDetent) {
+    constexpr int kSteps = 16;
+    constexpr SINT kTailFrames = 64;
+    const auto tailRms = [](const std::vector<CSAMPLE>& buffer) {
+        double sum = 0.0;
+        for (size_t i = buffer.size() - 2 * kTailFrames; i < buffer.size(); ++i) {
+            sum += static_cast<double>(buffer[i]) * buffer[i];
+        }
+        return std::sqrt(sum / (2 * kTailFrames));
+    };
+    int checked = 0;
+    renderSweep(
+            CfxMode::Crush,
+            [](int buffer) {
+                // 12% travel to the left, back to the detent, then held.
+                const double travel = 0.12 * math_max(0.0, 1.0 - buffer / double(kSteps));
+                return 0.5 - travel / 2.0;
+            },
+            440.0,
+            kSteps + 8,
+            0.5,
+            1.0f,
+            [&](int buffer, const std::vector<CSAMPLE>& input, const std::vector<CSAMPLE>& output) {
+                if (buffer < 4) {
+                    return; // The filters settling from a cold start.
+                }
+                ++checked;
+                EXPECT_GT(tailRms(output), 0.5 * tailRms(input)) << "buffer " << buffer;
+            });
+    EXPECT_EQ(kSteps + 4, checked);
+}
+
+// The QuickEffect runs after the fader. Crush quantizes the music as it was
+// before it, so pulling the fader down only scales what Crush plays: the
+// steps do not get coarser and a fade-out does not cut off early.
+TEST_F(CfxFilterEffectTest, CrushFollowsTheFader) {
+    const std::vector<CSAMPLE> full = render(CfxMode::Crush, 0.0, 60.0, 12, 0.5, 1.0f);
+    for (const float gain : {0.5f, 0.05f, 0.01f}) {
+        const std::vector<CSAMPLE> faded = render(CfxMode::Crush, 0.0, 60.0, 12, 0.5, gain);
+        for (size_t i = 0; i < full.size(); ++i) {
+            ASSERT_NEAR(full[i] * gain, faded[i], 1e-5) << "gain " << gain << " sample " << i;
+        }
+    }
+}
+
+// Crush does not clamp: a track louder than full scale keeps its peaks.
+TEST_F(CfxFilterEffectTest, CrushDoesNotClip) {
+    const std::vector<CSAMPLE> output = render(CfxMode::Crush, 0.5 - 0.03, 440.0, 12, 1.5);
+    CSAMPLE peak = 0;
+    for (const CSAMPLE sample : output) {
+        peak = std::max(peak, std::abs(sample));
+    }
+    EXPECT_GT(peak, 1.2f);
 }
 
 } // namespace
