@@ -1008,7 +1008,7 @@
             </control>
 
             <control>
-                <description>SMART CFX - press - Both decks' CFX mode (Filter, Crush, Sweep) to the next</description>
+                <description>SMART CFX - press - Smart CFX on/off: every FILTER knob plays the Smart CFX preset</description>
                 <group>[Master]</group>
                 <key>PioneerDDJFLX4.smartCfxPressed</key>
                 <status>0x96</status>
@@ -1018,7 +1018,7 @@
                 </options>
             </control>
             <control>
-                <description>SMART CFX +SHIFT - press - Both decks' CFX mode to the previous</description>
+                <description>SMART CFX +SHIFT - press - Next Smart CFX preset</description>
                 <group>[Master]</group>
                 <key>PioneerDDJFLX4.smartCfxShiftPressed</key>
                 <status>0x96</status>

@@ -1181,6 +1181,7 @@ PioneerDDJFLX4.shutdown = function() {
     // stop any flashing lights
     PioneerDDJFLX4.toggleLight(PioneerDDJFLX4.lights.beatFx, false);
     PioneerDDJFLX4.toggleLight(PioneerDDJFLX4.lights.shiftBeatFx, false);
+    PioneerDDJFLX4.toggleLight(PioneerDDJFLX4.lights.smartCfx, false);
 
     // stop the keepalive timer
     engine.stopTimer(PioneerDDJFLX4.keepAliveTimer);
