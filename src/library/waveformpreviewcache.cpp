@@ -6,6 +6,7 @@
 #include "library/rekordbox/rekordboxanalysis.h"
 #include "library/waveformpreview.h"
 #include "moc_waveformpreviewcache.cpp"
+#include "util/rtscheduling.h"
 #include "waveform/waveform.h"
 #include "waveform/waveformfactory.h"
 
@@ -73,7 +74,21 @@ WaveformPreviewCache::WaveformPreviewCache(UserSettingsPointer pConfig, QObject*
           m_entries(kMaxEntries) {
     m_thread.setObjectName(QStringLiteral("WaveformPreview"));
     m_pLoader->moveToThread(&m_thread);
-    // Below the GUI and the engine: previews are never urgent.
+    // Previews are never urgent, and their reads must not queue in front of a
+    // deck reading the playing track from the same USB stick. On Linux
+    // QThread::LowPriority alone does nothing: SCHED_OTHER has one priority
+    // level. So the thread demotes itself to background CPU and I/O priority
+    // once it runs, as FsAnalysisWriter and the analyzers do.
+    QObject::connect(
+            &m_thread,
+            &QThread::started,
+            m_pLoader,
+            []() {
+                mixxx::demoteCurrentThreadToBackground("WaveformPreview");
+            },
+            Qt::DirectConnection);
+    // LowPriority still matters: without it the thread would inherit the
+    // GUI thread's SCHED_FIFO policy.
     m_thread.start(QThread::LowPriority);
     s_pInstance = this;
 }
