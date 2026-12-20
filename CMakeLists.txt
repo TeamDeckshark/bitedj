@@ -494,6 +494,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/effects/backends/builtin/moogladder4filtereffect.cpp
   src/effects/backends/builtin/compressoreffect.cpp
   src/effects/backends/builtin/cfxfiltereffect.cpp
+  src/effects/backends/builtin/cfxnoiseeffect.cpp
   src/effects/backends/builtin/parametriceqeffect.cpp
   src/effects/backends/builtin/phasereffect.cpp
   src/effects/backends/builtin/reverbeffect.cpp
@@ -1562,6 +1563,7 @@ if(BUILD_TESTING)
     src/test/cache_test.cpp
     src/test/cfxfiltereffect_test.cpp
     src/test/cfxmode_test.cpp
+    src/test/cfxnoiseeffect_test.cpp
     src/test/channelhandle_test.cpp
     src/test/chrono_clock_resolution_test.cpp
     src/test/colorconfig_test.cpp
