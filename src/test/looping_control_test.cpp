@@ -2,7 +2,10 @@
 
 #include <QScopedPointer>
 #include <QtDebug>
+#include <atomic>
+#include <chrono>
 #include <memory>
+#include <thread>
 
 #include "control/controlobject.h"
 #include "control/controlproxy.h"
@@ -1328,4 +1331,25 @@ TEST_F(LoopingControlTest, LoopBeatloopReverse) {
         EXPECT_FALSE(isLoopEnabled());
         EXPECT_EQ(0.0, m_pSlipEnabled->get());
     }
+}
+
+// The analyzer publishes grids from its own thread while the engine runs, see
+// AnalyzerBeats::publishProvisionalBeats().
+TEST_F(LoopingControlTest, BeatsReplacedByAnotherThreadWhileTheEngineRuns) {
+    const auto sampleRate = m_pTrack1->getSampleRate();
+    std::atomic<bool> stop{false};
+    std::thread analyzer([&] {
+        double bpm = 100;
+        while (!stop.load()) {
+            bpm = bpm < 140 ? bpm + 1 : 100;
+            m_pTrack1->trySetBeats(mixxx::Beats::fromConstTempo(
+                    sampleRate, mixxx::audio::kStartFramePos, mixxx::Bpm(bpm)));
+        }
+    });
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    while (std::chrono::steady_clock::now() < end) {
+        ProcessBuffer();
+    }
+    stop.store(true);
+    analyzer.join();
 }

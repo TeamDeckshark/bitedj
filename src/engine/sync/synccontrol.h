@@ -5,6 +5,7 @@
 #include <QScopedPointer>
 
 #include "engine/controls/enginecontrol.h"
+#include "engine/controls/sharedbeats.h"
 #include "engine/sync/syncable.h"
 
 class BpmControl;
@@ -158,6 +159,6 @@ class SyncControl : public EngineControl, public Syncable {
     ControlProxy* m_pSyncPhaseButton;
     ControlProxy* m_pQuantize;
 
-    // m_pBeats is written from an engine worker thread
-    mixxx::BeatsPointer m_pBeats;
+    // m_beats is written from an engine worker thread
+    SharedBeats m_beats;
 };

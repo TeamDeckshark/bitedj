@@ -1,6 +1,7 @@
 #pragma once
 
 #include "engine/controls/enginecontrol.h"
+#include "engine/controls/sharedbeats.h"
 #include "preferences/usersettings.h"
 #include "track/beats.h"
 #include "track/track_decl.h"
@@ -33,6 +34,6 @@ class QuantizeControl : public EngineControl {
     ControlObject* m_pCOPrevBeat;
     ControlObject* m_pCOClosestBeat;
 
-    // m_pBeats is written from an engine worker thread
-    mixxx::BeatsPointer m_pBeats;
+    // m_beats is written from an engine worker thread
+    SharedBeats m_beats;
 };

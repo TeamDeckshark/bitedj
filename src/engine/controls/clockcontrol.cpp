@@ -45,7 +45,7 @@ void ClockControl::trackLoaded(TrackPointer pNewTrack) {
 void ClockControl::trackBeatsUpdated(mixxx::BeatsPointer pBeats) {
     // Clear on-beat control
     m_pCOBeatActive->forceSet(0.0);
-    m_pBeats = pBeats;
+    m_beats.set(pBeats);
 }
 
 void ClockControl::updateIndicators(const double dRate,
@@ -75,7 +75,7 @@ void ClockControl::updateIndicators(const double dRate,
     mixxx::audio::FramePos prevIndicatorPosition;
     mixxx::audio::FramePos nextIndicatorPosition;
 
-    const mixxx::BeatsPointer pBeats = m_pBeats;
+    const mixxx::BeatsPointer pBeats = m_beats.get();
     if (pBeats) {
         if (!m_prevBeatPosition.isValid() || !m_nextBeatPosition.isValid() ||
                 currentPosition >= m_nextBeatPosition ||

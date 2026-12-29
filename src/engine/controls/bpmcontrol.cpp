@@ -500,7 +500,7 @@ double BpmControl::calcSyncedRate(double userTweak) {
 
     // If we are not quantized, or there are no beats, or we're leader,
     // or we're in reverse, just return the rate as-is.
-    if (!m_pQuantize.toBool() || !m_pBeats || m_pReverseButton.toBool()) {
+    if (!m_pQuantize.toBool() || !m_beats.get() || m_pReverseButton.toBool()) {
         m_resetSyncAdjustment = true;
         return rate + userTweak;
     }
@@ -732,7 +732,7 @@ bool BpmControl::getBeatContextNoLookup(
 mixxx::audio::FramePos BpmControl::getNearestPositionInPhase(
         mixxx::audio::FramePos thisPosition, bool respectLoops, bool playing) {
     // Without a beatgrid, we don't know the phase offset.
-    const mixxx::BeatsPointer pBeats = m_pBeats;
+    const mixxx::BeatsPointer pBeats = m_beats.get();
     if (!pBeats) {
         return thisPosition;
     }
@@ -902,7 +902,8 @@ mixxx::audio::FramePos BpmControl::getNearestPositionInPhase(
 mixxx::audio::FramePos BpmControl::getBeatMatchPosition(
         mixxx::audio::FramePos thisPosition, bool respectLoops, bool playing) {
     // Without a beatgrid, we don't know the phase offset.
-    if (!m_pBeats) {
+    const mixxx::BeatsPointer pThisBeats = m_beats.get();
+    if (!pThisBeats) {
         return thisPosition;
     }
     const double thisRateRatio = m_pRateRatio->get();
@@ -954,7 +955,7 @@ mixxx::audio::FramePos BpmControl::getBeatMatchPosition(
         // This happens if thisPosition is the target position of a requested
         // seek command.  Get new prev and next beats for the calculation.
         getBeatContext(
-                m_pBeats,
+                pThisBeats,
                 thisPosition,
                 &thisPrevBeatPosition,
                 &thisNextBeatPosition,
@@ -989,7 +990,7 @@ mixxx::audio::FramePos BpmControl::getBeatMatchPosition(
     }
 
     const mixxx::audio::FramePos otherPosition = pOtherEngineBuffer->getExactPlayPos();
-    const mixxx::audio::SampleRate thisSampleRate = m_pBeats->getSampleRate();
+    const mixxx::audio::SampleRate thisSampleRate = pThisBeats->getSampleRate();
 
     // Seek our next beat to the other next beat near our beat.
     // This is the only thing we can do if the track has different BPM,
@@ -1160,7 +1161,7 @@ void BpmControl::trackBeatsUpdated(mixxx::BeatsPointer pBeats) {
                                              frameInfo().trackEndPosition)
                                    : mixxx::Bpm());
     }
-    m_pBeats = pBeats;
+    m_beats.set(pBeats);
     updateLocalBpm();
     resetSyncAdjustment();
     TrackPointer pTrack = getEngineBuffer()->getLoadedTrack();
@@ -1260,7 +1261,7 @@ void BpmControl::slotToggleBpmLock(double v) {
 mixxx::Bpm BpmControl::updateLocalBpm() {
     mixxx::Bpm prevLocalBpm = mixxx::Bpm(m_pLocalBpm->get());
     mixxx::Bpm localBpm;
-    const mixxx::BeatsPointer pBeats = m_pBeats;
+    const mixxx::BeatsPointer pBeats = m_beats.get();
     const FrameInfo info = frameInfo();
     if (pBeats) {
         if (info.currentPosition.isValid() && info.currentPosition != kInitialPlayPosition) {
@@ -1326,7 +1327,7 @@ void BpmControl::resetSyncAdjustment() {
 void BpmControl::collectFeatures(GroupFeatureState* pGroupFeatures, double speed) const {
     // Without a beatgrid we don't know any beat details.
     FrameInfo info = frameInfo();
-    if (!info.sampleRate.isValid() || !m_pBeats) {
+    if (!info.sampleRate.isValid() || !m_beats.get()) {
         return;
     }
 

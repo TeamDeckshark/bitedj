@@ -32,13 +32,13 @@ QuantizeControl::~QuantizeControl() {
 
 void QuantizeControl::trackLoaded(TrackPointer pNewTrack) {
     if (pNewTrack) {
-        m_pBeats = pNewTrack->getBeats();
+        m_beats.set(pNewTrack->getBeats());
         // Initialize prev and next beat as if current position was zero.
         // If there is a cue point, the value will be updated.
         lookupBeatPositions(mixxx::audio::kStartFramePos);
         updateClosestBeat(mixxx::audio::kStartFramePos);
     } else {
-        m_pBeats.reset();
+        m_beats.set(nullptr);
         m_pCOPrevBeat->set(mixxx::audio::kInvalidFramePos.toEngineSamplePosMaybeInvalid());
         m_pCONextBeat->set(mixxx::audio::kInvalidFramePos.toEngineSamplePosMaybeInvalid());
         m_pCOClosestBeat->set(mixxx::audio::kInvalidFramePos.toEngineSamplePosMaybeInvalid());
@@ -46,7 +46,7 @@ void QuantizeControl::trackLoaded(TrackPointer pNewTrack) {
 }
 
 void QuantizeControl::trackBeatsUpdated(mixxx::BeatsPointer pBeats) {
-    m_pBeats = pBeats;
+    m_beats.set(pBeats);
     const mixxx::audio::FramePos currentPosition = frameInfo().currentPosition;
     lookupBeatPositions(currentPosition);
     updateClosestBeat(currentPosition);
@@ -95,7 +95,7 @@ void QuantizeControl::playPosChanged(mixxx::audio::FramePos position) {
 
 void QuantizeControl::lookupBeatPositions(mixxx::audio::FramePos position) {
     DEBUG_ASSERT(position.isValid());
-    mixxx::BeatsPointer pBeats = m_pBeats;
+    mixxx::BeatsPointer pBeats = m_beats.get();
     if (pBeats) {
         mixxx::audio::FramePos prevBeatPosition;
         mixxx::audio::FramePos nextBeatPosition;
@@ -108,7 +108,7 @@ void QuantizeControl::lookupBeatPositions(mixxx::audio::FramePos position) {
 
 void QuantizeControl::updateClosestBeat(mixxx::audio::FramePos position) {
     DEBUG_ASSERT(position.isValid());
-    if (!m_pBeats) {
+    if (!m_beats.get()) {
         return;
     }
     const auto prevBeatPosition =
