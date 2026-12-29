@@ -6,6 +6,7 @@
 #include "control/controlproxy.h"
 #include "control/pollingcontrolproxy.h"
 #include "engine/controls/enginecontrol.h"
+#include "engine/controls/sharedbeats.h"
 #include "engine/sync/syncable.h"
 #include "track/beats.h"
 #include "util/tapfilter.h"
@@ -193,8 +194,8 @@ class BpmControl : public EngineControl {
     double m_dSyncInstantaneousBpm;
     double m_dLastSyncAdjustment;
 
-    // m_pBeats is written from an engine worker thread
-    mixxx::BeatsPointer m_pBeats;
+    // m_beats is written from an engine worker thread
+    SharedBeats m_beats;
 
     FRIEND_TEST(EngineSyncTest, UserTweakPreservedInSeek);
     FRIEND_TEST(EngineSyncTest, FollowerUserTweakPreservedInLeaderChange);

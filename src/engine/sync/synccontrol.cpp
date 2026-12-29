@@ -374,7 +374,7 @@ void SyncControl::trackLoaded(TrackPointer pNewTrack) {
     if (pNewTrack) {
         pBeats = pNewTrack->getBeats();
     }
-    m_pBeats = pBeats;
+    m_beats.set(pBeats);
     m_leaderBpmAdjustFactor = kBpmUnity;
 }
 
@@ -384,12 +384,12 @@ void SyncControl::trackBeatsUpdated(mixxx::BeatsPointer pBeats) {
         kLogger.trace() << "trackBeatsUpdated" << getGroup();
     }
 
-    m_pBeats = pBeats;
+    m_beats.set(pBeats);
     m_leaderBpmAdjustFactor = kBpmUnity;
 
     SyncMode syncMode = getSyncMode();
     if (isLeader(syncMode)) {
-        if (!m_pBeats) {
+        if (!m_beats.get()) {
             // If the track was ejected or suddenly has no beats, we can no longer
             // be leader.
             m_pChannel->getEngineBuffer()->requestSyncMode(SyncMode::Follower);
@@ -601,7 +601,7 @@ void SyncControl::reportPlayerSpeed(double speed, bool scratching) {
 }
 
 mixxx::Bpm SyncControl::fileBpm() const {
-    mixxx::BeatsPointer pBeats = m_pBeats;
+    mixxx::BeatsPointer pBeats = m_beats.get();
     if (pBeats) {
         return pBeats->getBpmInRange(mixxx::audio::kStartFramePos, frameInfo().trackEndPosition);
     }

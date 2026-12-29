@@ -738,7 +738,7 @@ void LoopingControl::hintReader(gsl::not_null<HintVector*> pHintList) {
             pHintList->append(loop_hint);
         }
         // We anticipate a potential loop being set from its end point
-        mixxx::BeatsPointer pBeats = m_pBeats;
+        mixxx::BeatsPointer pBeats = m_beats.get();
         if (!pBeats) {
             return;
         }
@@ -814,7 +814,7 @@ void LoopingControl::setBeatLoop(mixxx::audio::FramePos startPosition, bool enab
         return;
     }
 
-    mixxx::BeatsPointer pBeats = m_pBeats;
+    mixxx::BeatsPointer pBeats = m_beats.get();
     if (!pBeats) {
         return;
     }
@@ -874,7 +874,7 @@ void LoopingControl::setLoop(mixxx::audio::FramePos startPosition,
 
 void LoopingControl::setLoopInToCurrentPosition() {
     // set loop-in position
-    const mixxx::BeatsPointer pBeats = m_pBeats;
+    const mixxx::BeatsPointer pBeats = m_beats.get();
     LoopInfo loopInfo = m_loopInfo.getValue();
     mixxx::audio::FramePos quantizedBeatPosition;
     const FrameInfo info = frameInfo();
@@ -1034,7 +1034,7 @@ void LoopingControl::slotLoopInGoto(double pressed) {
 }
 
 void LoopingControl::setLoopOutToCurrentPosition() {
-    mixxx::BeatsPointer pBeats = m_pBeats;
+    mixxx::BeatsPointer pBeats = m_beats.get();
     LoopInfo loopInfo = m_loopInfo.getValue();
     mixxx::audio::FramePos quantizedBeatPosition;
     FrameInfo info = frameInfo();
@@ -1430,15 +1430,15 @@ void LoopingControl::trackLoaded(TrackPointer pNewTrack) {
 void LoopingControl::trackBeatsUpdated(mixxx::BeatsPointer pBeats) {
     clearActiveBeatLoop();
     if (pBeats) {
-        m_pBeats = pBeats;
+        m_beats.set(pBeats);
         m_trueTrackBeats = true;
     } else if (m_pTrack) {
         // no beats, use fake beats so we can use seconds as beat unit
-        m_pBeats = getFake60BpmBeats();
+        m_beats.set(getFake60BpmBeats());
         m_trueTrackBeats = false;
     } else {
         // no track, no beats
-        m_pBeats = pBeats;
+        m_beats.set(pBeats);
         m_trueTrackBeats = false;
     }
     LoopInfo loopInfo = m_loopInfo.getValue();
@@ -1568,7 +1568,7 @@ void LoopingControl::clearActiveBeatLoop() {
 }
 
 bool LoopingControl::currentLoopMatchesBeatloopSize(const LoopInfo& loopInfo) const {
-    const mixxx::BeatsPointer pBeats = m_pBeats;
+    const mixxx::BeatsPointer pBeats = m_beats.get();
     if (!pBeats) {
         return false;
     }
@@ -1591,7 +1591,7 @@ bool LoopingControl::quantizeEnabledAndHasTrueTrackBeats() const {
 double LoopingControl::findBeatloopSizeForLoop(
         mixxx::audio::FramePos startPosition,
         mixxx::audio::FramePos endPosition) const {
-    const mixxx::BeatsPointer pBeats = m_pBeats;
+    const mixxx::BeatsPointer pBeats = m_beats.get();
     if (!pBeats) {
         return -1;
     }
@@ -1707,7 +1707,7 @@ void LoopingControl::slotBeatLoop(double beats,
 
     FrameInfo info = frameInfo();
     const auto trackEndPosition = info.trackEndPosition;
-    const mixxx::BeatsPointer pBeats = m_pBeats;
+    const mixxx::BeatsPointer pBeats = m_beats.get();
     if (!trackEndPosition.isValid() || !pBeats) {
         clearActiveBeatLoop();
         m_pCOBeatLoopSize->setAndConfirm(beats);
@@ -1923,7 +1923,7 @@ void LoopingControl::slotBeatLoopRollActivate(double pressed) {
 }
 
 void LoopingControl::slotBeatJump(double beats) {
-    const mixxx::BeatsPointer pBeats = m_pBeats;
+    const mixxx::BeatsPointer pBeats = m_beats.get();
     if (!pBeats) {
         return;
     }
@@ -1983,7 +1983,7 @@ void LoopingControl::slotBeatJumpBackward(double pressed) {
 }
 
 void LoopingControl::slotLoopMove(double beats) {
-    const mixxx::BeatsPointer pBeats = m_pBeats;
+    const mixxx::BeatsPointer pBeats = m_beats.get();
     if (!pBeats || beats == 0) {
         return;
     }

@@ -8,6 +8,7 @@
 
 #include "control/controlvalue.h"
 #include "engine/controls/enginecontrol.h"
+#include "engine/controls/sharedbeats.h"
 #include "preferences/usersettings.h"
 #include "track/beats.h"
 #include "track/track_decl.h"
@@ -294,7 +295,7 @@ class LoopingControl : public EngineControl {
 
     // objects below are written from an engine worker thread
     TrackPointer m_pTrack;
-    mixxx::BeatsPointer m_pBeats;
+    SharedBeats m_beats;
     // Flag that allows to act quantized only if we have true track beats.
     // See quantizeEnabledAndHasTrueTrackBeats()
     bool m_trueTrackBeats;
