@@ -77,6 +77,9 @@ class SoundManager : public QObject {
     QList<QString> getHostAPIList() const;
     SoundManagerConfig getConfig() const;
     SoundDeviceStatus setConfig(const SoundManagerConfig& config);
+    /// Bite DJ: replaces the config without opening or closing anything and
+    /// without saving it. Only for startup, before the first setupDevices().
+    void setStartupConfig(const SoundManagerConfig& config);
     void checkConfig();
 
     void onDeviceOutputCallback(const SINT iFramesPerBuffer);

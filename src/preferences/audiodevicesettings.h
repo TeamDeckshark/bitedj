@@ -16,6 +16,7 @@
 class ControlObject;
 class ControlProxy;
 class SoundManager;
+class SoundManagerConfig;
 
 // Bite DJ: in-skin replacement for the output-routing half of DlgPrefSound.
 // Owns the [AudioDevices],* COs and a Qt signal carrying the per-bus display
@@ -107,6 +108,11 @@ class AudioDeviceSettings : public QObject {
     // clears it when it finishes.
     void rescan();
 
+    // First-run setup for a controller that was plugged in after startup:
+    // re-enumerates and routes to it if sound was never set up. Does nothing
+    // otherwise. Called when a Devices rescan turns up a new controller.
+    void autoSetupIfUnconfigured();
+
   signals:
     // Pre-rendered per-bus labels, one per Bus, e.g. "Master — DDJ-400 ch 1-2"
     // or "Booth — None", paired with per-bus routed flags (false → "None",
@@ -137,6 +143,17 @@ class AudioDeviceSettings : public QObject {
     };
 
     void refreshDeviceList();
+    // First-run setup: true while no output is routed, now or in the saved
+    // config. A saved route to an unplugged device counts as set up, so we
+    // never overwrite a choice the DJ made.
+    bool needsAutoSetup() const;
+    // Routes Master and Headphones to the one attached controller whose
+    // layout we know (see controlleraudiosetup). Returns false, leaving
+    // `pConfig` alone, if there isn't exactly one. The caller opens it.
+    bool routeToKnownController(SoundManagerConfig* pConfig);
+    // Runs once the devices are open. If they were routed by
+    // routeToKnownController, saves the route and tells the DJ about it.
+    void onDevicesSetup();
     // Recomputes [AudioDevices],dirty: 1 while any staged bus assignment, the
     // sample-rate CO, or the staged buffer-size index differs from the live
     // config snapshot taken by the last refreshDeviceList. The skin keys the
@@ -269,6 +286,10 @@ class AudioDeviceSettings : public QObject {
     // the device is back and re-opens against it, so the user does not have to
     // find Rescan in the settings to get audio again.
     QTimer m_recoveryTimer;
+    // Model name of the controller routed by routeToKnownController, until its
+    // devices have opened. Empty otherwise.
+    QString m_autoSetupModel;
+
     // True from the loss until a re-open succeeds (or the user reconfigures
     // the audio devices themselves, which supersedes the retry).
     bool m_recovering;

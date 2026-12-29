@@ -65,6 +65,10 @@ class SoundManagerConfig {
 
     bool readFromDisk();
     bool writeToDisk() const;
+    /// Bite DJ: true if the file on disk routes any output. readFromDisk()
+    /// drops devices that are not attached, so an empty getOutputs() alone
+    /// can't tell "never set up" from "set up, but unplugged".
+    bool savedConfigHasOutputs() const;
     QString getAPI() const;
     void setAPI(const QString& api);
     bool checkAPI();
