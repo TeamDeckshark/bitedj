@@ -4,6 +4,7 @@
 #include <QtGlobal>
 
 #include "audio/types.h"
+#include "soundio/controlleraudiosetup.h"
 #include "soundio/sounddevice.h"
 #include "soundio/soundmanager.h"
 #include "soundio/soundmanagerutil.h"
@@ -267,6 +268,15 @@ bool SoundManagerConfig::writeToDisk() const {
     file.write(doc.toString().toUtf8());
     file.close();
     return true;
+}
+
+bool SoundManagerConfig::savedConfigHasOutputs() const {
+    QFile file(m_configFile.absoluteFilePath());
+    QDomDocument doc;
+    if (!file.open(QIODevice::ReadOnly) || !doc.setContent(&file)) {
+        return false;
+    }
+    return controlleraudiosetup::configHasOutputs(doc.documentElement());
 }
 
 QString SoundManagerConfig::getAPI() const {

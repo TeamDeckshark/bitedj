@@ -240,6 +240,12 @@ void ControllerSettings::onDevicesChanged() {
             pNotifications->publish(tr("Devices refreshed"),
                     Notifications::Severity::Info);
         }
+        // The one exception: if sound was never set up, a controller that was
+        // plugged in after startup gets the same first-run routing it would
+        // have had at startup.
+        if (auto* pAudio = AudioDeviceSettings::tryInstance()) {
+            pAudio->autoSetupIfUnconfigured();
+        }
     }
 }
 

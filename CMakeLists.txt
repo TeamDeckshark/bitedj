@@ -819,6 +819,7 @@ add_library(mixxx-lib STATIC EXCLUDE_FROM_ALL
   src/soundio/enginecallbackprofiler.cpp
   src/soundio/sounddeviceportaudio.cpp
   src/soundio/soundmanager.cpp
+  src/soundio/controlleraudiosetup.cpp
   src/soundio/soundmanagerconfig.cpp
   src/soundio/soundmanagerutil.cpp
   src/sources/audiosource.cpp
@@ -1671,6 +1672,7 @@ if(BUILD_TESTING)
     src/test/seratomarkerstest.cpp
     src/test/seratomarkers2test.cpp
     src/test/seratotagstest.cpp
+    src/test/controlleraudiosetup_test.cpp
     src/test/settingsgenerallayout_test.cpp
     src/test/signalpathtest.cpp
     src/test/skincontext_test.cpp

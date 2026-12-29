@@ -9,6 +9,7 @@
 #include "mixer/playermanager.h"
 #include "moc_audiodevicesettings.cpp"
 #include "notifications/notifications.h"
+#include "soundio/controlleraudiosetup.h"
 #include "soundio/sounddevice.h"
 #include "soundio/soundmanager.h"
 #include "soundio/soundmanagerconfig.h"
@@ -156,6 +157,20 @@ AudioDeviceSettings::AudioDeviceSettings(UserSettingsPointer pConfig,
             &SoundManager::devicesSetup,
             this,
             &AudioDeviceSettings::onSoundManagerDevicesUpdated);
+    connect(m_pSoundManager.get(),
+            &SoundManager::devicesSetup,
+            this,
+            &AudioDeviceSettings::onDevicesSetup);
+
+    // First run with a known controller attached: route to it now. The main
+    // window opens the devices later in startup, and ControllerSettings (built
+    // right after us) sees a configured output and doesn't force Settings open.
+    if (needsAutoSetup()) {
+        SoundManagerConfig config = m_pSoundManager->getConfig();
+        if (routeToKnownController(&config)) {
+            m_pSoundManager->setStartupConfig(config);
+        }
+    }
 
     s_pInstance.storeRelease(this);
     refreshDeviceList();
@@ -480,6 +495,74 @@ void AudioDeviceSettings::onRescanRequested(double value) {
     });
 }
 
+bool AudioDeviceSettings::needsAutoSetup() const {
+    const SoundManagerConfig config = m_pSoundManager->getConfig();
+    return config.getOutputs().isEmpty() && !config.savedConfigHasOutputs();
+}
+
+bool AudioDeviceSettings::routeToKnownController(SoundManagerConfig* pConfig) {
+    const QList<SoundDevicePointer> soundDevices =
+            m_pSoundManager->getDeviceList(pConfig->getAPI(), true, false);
+    QList<controlleraudiosetup::Device> devices;
+    devices.reserve(soundDevices.size());
+    for (const auto& pDevice : soundDevices) {
+        devices.append({pDevice->getDeviceId().name,
+                static_cast<int>(pDevice->getNumOutputChannels())});
+    }
+    const int index = controlleraudiosetup::findController(devices);
+    if (index < 0) {
+        return false;
+    }
+
+    const SoundDeviceId id = soundDevices.at(index)->getDeviceId();
+    pConfig->addOutput(id,
+            AudioOutput(AudioPathType::Main,
+                    controlleraudiosetup::kMasterChannelBase,
+                    mixxx::audio::ChannelCount::stereo(),
+                    0));
+    pConfig->addOutput(id,
+            AudioOutput(AudioPathType::Headphones,
+                    controlleraudiosetup::kHeadphonesChannelBase,
+                    mixxx::audio::ChannelCount::stereo(),
+                    0));
+    m_autoSetupModel = controlleraudiosetup::controllerModel(id.name);
+    qInfo() << "No sound output set up yet; routing Master and Headphones to"
+            << id.debugName();
+    return true;
+}
+
+void AudioDeviceSettings::onDevicesSetup() {
+    if (m_autoSetupModel.isEmpty()) {
+        return;
+    }
+    const QString model = m_autoSetupModel;
+    m_autoSetupModel.clear();
+    // Startup doesn't save the config (see MixxxMainWindow::initialize), so do
+    // it here. Nothing is lost: needsAutoSetup() found no saved route.
+    m_pSoundManager->getConfig().writeToDisk();
+    if (auto* pNotifications = Notifications::tryInstance()) {
+        pNotifications->publish(
+                tr("Sound is set up for your %1").arg(model),
+                Notifications::Severity::Info);
+    }
+}
+
+void AudioDeviceSettings::autoSetupIfUnconfigured() {
+    if (m_applyPending || !needsAutoSetup()) {
+        return;
+    }
+    // Nothing is routed, so there is no sound for the re-open to interrupt.
+    const SoundDeviceStatus status = reopenDevices();
+    if (status != SoundDeviceStatus::Ok) {
+        if (auto* pNotifications = Notifications::tryInstance()) {
+            pNotifications->publish(
+                    m_pSoundManager->getLastErrorMessage(status),
+                    Notifications::Severity::Warning);
+        }
+    }
+    refreshDeviceList();
+}
+
 void AudioDeviceSettings::rescan() {
     // reopenDevices() calls clearAndQueryDevices(), which *closes every open
     // device*, destroys the SoundDevice objects and calls Pa_Terminate()
@@ -496,6 +579,7 @@ void AudioDeviceSettings::rescan() {
     // kSleepSecondsAfterClosingDevice cooldown, but it still runs checkConfig()
     // so a device or API that vanished while we were away falls back to
     // defaults instead of leaving us silent.
+    const bool neededAutoSetup = needsAutoSetup();
     const SoundDeviceStatus status = reopenDevices();
     if (status == SoundDeviceStatus::Ok) {
         // A manual rescan that worked supersedes any retry loop in flight; it
@@ -505,8 +589,12 @@ void AudioDeviceSettings::rescan() {
     if (auto* pNotifications = Notifications::tryInstance()) {
         pNotifications->setBusy(false);
         if (status == SoundDeviceStatus::Ok) {
-            pNotifications->publish(tr("Audio devices rescanned"),
-                    Notifications::Severity::Info);
+            // onDevicesSetup has already said so if this set the sound up.
+            if (!neededAutoSetup ||
+                    m_pSoundManager->getConfig().getOutputs().isEmpty()) {
+                pNotifications->publish(tr("Audio devices rescanned"),
+                        Notifications::Severity::Info);
+            }
             logAudioPathState("after manual rescan");
         } else {
             pNotifications->publish(
@@ -522,6 +610,9 @@ void AudioDeviceSettings::rescan() {
 }
 
 SoundDeviceStatus AudioDeviceSettings::reopenDevices() {
+    // Asked before setConfig() below rewrites the saved config.
+    const bool autoSetup = needsAutoSetup();
+
     // Re-enumerate first. PortAudio caches the device list at Pa_Initialize(),
     // so hardware that appeared (or re-appeared on a new card number) since
     // then is invisible until we tear the library down and bring it back up —
@@ -536,6 +627,9 @@ SoundDeviceStatus AudioDeviceSettings::reopenDevices() {
     // reported "not found" because the stale index no longer matches.
     SoundManagerConfig config = m_pSoundManager->getConfig();
     config.relinkDeviceIds();
+    if (autoSetup) {
+        routeToKnownController(&config);
+    }
     return m_pSoundManager->setConfig(config);
 }
 
@@ -760,6 +854,8 @@ void AudioDeviceSettings::refreshDeviceList() {
 }
 
 void AudioDeviceSettings::applyBusConfig() {
+    // The DJ is choosing the outputs now.
+    m_autoSetupModel.clear();
     // Snapshot the last-good config so a failed apply (e.g. the device was
     // unplugged during the cooldown and opening it fails) can be rolled
     // back. SoundManager assigns m_config = config before it tries to open the
